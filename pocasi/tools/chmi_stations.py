@@ -9,7 +9,8 @@ import concurrent.futures as cf, datetime as dt, json, math, re, sys, time, urll
 BASE = "https://opendata.chmi.cz/meteorology/climate/now/"
 BBOX = (48.4, 51.2, 11.9, 19.0)          # lat min/max, lon min/max (Czechia and edges)
 BAD = {1.0, 2.0, 4.0}
-ELEMS = ("T", "H", "F", "Fmax", "D", "P", "SRA10M")
+ELEMS = ("T", "H", "F", "Fmax", "D", "Fprum", "Dprum", "Dmax", "P", "SRA10M")
+WIND = ("Fprum", "Dprum", "Fmax", "Dmax", "F", "D")
 
 def get(url, tries=4):
     for k in range(tries):
@@ -33,20 +34,57 @@ def meta(day):
             print("meta", d, e, file=sys.stderr)
     return {}
 
+def heights(day):
+    """Sensor height (m) per station and element, from meta2."""
+    for d in (day, day - dt.timedelta(days=1)):
+        try:
+            j = json.loads(get(BASE + "metadata/meta2-%s.json" % d.strftime("%Y%m%d")))
+            out = {}
+            for _o, wsi, el, _n, _u, h, _s in j["data"]["data"]["values"]:
+                if el in WIND and h is not None: out.setdefault(wsi, {})[el] = h
+            return out
+        except Exception as e:
+            print("meta2", d, e, file=sys.stderr)
+    return {}
+
 def station(fname, now):
     j = json.loads(get(BASE + "data/" + fname))
-    last, rain = {}, []
+    last, rain, series = {}, [], {}
     for wsi, el, t, val, _flag, q in j["data"]["data"]["values"]:
         if el not in ELEMS or val is None or q in BAD: continue
         if el == "SRA10M": rain.append((t, val))
+        if el in ("Fprum", "Fmax", "Dprum", "F", "D"): series.setdefault(el, []).append((t, val))
         if el not in last or t > last[el][0]: last[el] = (t, val)
-    if "T" not in last: return None
-    t = last["T"][0]
+    key = "T" if "T" in last else "Fprum" if "Fprum" in last else "F" if "F" in last else None
+    if not key: return None
+    t = last[key][0]
     tt = dt.datetime.fromisoformat(t.replace("Z", "+00:00"))
     if (now - tt).total_seconds() > 3 * 3600: return None
     r = {"id": wsi, "time": t}
-    for el in ("T", "H", "F", "Fmax", "D"):
+    for el in ("T", "H", "F", "Fmax", "D", "Fprum", "Dprum", "Dmax"):
         if el in last and last[el][0] == t: r[el] = last[el][1]
+    # Wind history: per full UTC hour (last 6 h): mean of 10-min means, max gust, last mean direction.
+    fp = series.get("Fprum") or series.get("F") or []
+    dp = series.get("Dprum") or series.get("D") or []
+    gm = series.get("Fmax") or []
+    hist = {}
+    for ts, v in fp:
+        tm = dt.datetime.fromisoformat(ts.replace("Z", "+00:00"))
+        if (tt - tm).total_seconds() >= 6 * 3600: continue
+        h = (tm - dt.timedelta(seconds=1)).replace(minute=0, second=0) + dt.timedelta(hours=1)   # sample at hh:10..hh+1:00 -> hour ending hh+1
+        e = hist.setdefault(h, {"f": [], "g": [], "d": None})
+        e["f"].append(v)
+    for ts, v in gm:
+        tm = dt.datetime.fromisoformat(ts.replace("Z", "+00:00"))
+        h = (tm - dt.timedelta(seconds=1)).replace(minute=0, second=0) + dt.timedelta(hours=1)
+        if h in hist: hist[h]["g"].append(v)
+    for ts, v in sorted(dp):
+        tm = dt.datetime.fromisoformat(ts.replace("Z", "+00:00"))
+        h = (tm - dt.timedelta(seconds=1)).replace(minute=0, second=0) + dt.timedelta(hours=1)
+        if h in hist: hist[h]["d"] = v
+    if hist:
+        r["wh"] = [{"t": h.strftime("%Y-%m-%dT%H:%M:%SZ"), "f": round(sum(e["f"]) / len(e["f"]), 1), "g": max(e["g"]) if e["g"] else None,
+                    "d": e["d"], "n": len(e["f"])} for h, e in sorted(hist.items())]
     if "P" in last and last["P"][0] == t: r["P"] = last["P"][1]
     hour = [v for (ts, v) in rain if 0 <= (tt - dt.datetime.fromisoformat(ts.replace("Z", "+00:00"))).total_seconds() < 3600]
     if hour: r["R1h"] = round(sum(hour), 1)
@@ -56,6 +94,7 @@ def station(fname, now):
 def main(out):
     now = dt.datetime.now(dt.timezone.utc)
     st = meta(now.date())
+    hts = heights(now.date())
     html = get(BASE + "data/").decode("utf-8", "replace")
     days = {now.strftime("%Y%m%d")}
     if now.hour < 2: days.add((now - dt.timedelta(days=1)).strftime("%Y%m%d"))
@@ -71,6 +110,8 @@ def main(out):
                 print("station", e, file=sys.stderr); continue
             if not r: continue
             m = st[r["id"]]; r.update(m)
+            hh = hts.get(r["id"], {})
+            if hh.get("Fprum") or hh.get("F"): r["hw"] = hh.get("Fprum") or hh.get("F")
             if "P" in r and "T" in r:   # station pressure -> sea level
                 h = m["elev"] or 0
                 r["P0"] = round(r.pop("P") * (1 - 0.0065 * h / (r["T"] + 0.0065 * h + 273.15)) ** -5.257, 1)
