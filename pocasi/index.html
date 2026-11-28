@@ -85,6 +85,7 @@ body.boat main>.loc{display:flex!important}
 .fact small{display:block;font-size:.85rem;font-weight:700;white-space:nowrap}
 .fact.rain b{color:var(--rain)}
 .outlook{grid-column:1/-1;margin-top:8px;padding-top:12px;border-top:1px solid var(--line);font-size:.98rem}
+.outlook .hz{color:var(--danger);font-weight:600}
 
 /* Models */
 .models{display:flex;align-items:center;gap:10px}
@@ -454,7 +455,7 @@ footer a{color:var(--accent)}
     <div class="rowlab">Barva ukazuje sílu větru, po přepnutí sílu poryvů. Stupnice je pevná, stejná barva je vždy stejná rychlost.</div>
     <div class="rowlab">Šipky ukazují, kam vítr vane. Text říká, odkud vane: „od Z · 270°“ je západní vítr a šipka míří doprava. Při bezvětří šipky nekreslíme.</div>
     <div class="rowlab">Poryvy jsou nejsilnější náraz za předchozí hodinu. I při zobrazení poryvů ukazují šipky směr průměrného větru. Kde model poryvy nedává, zůstane mapa prázdná.</div>
-    <div class="rowlab">Modely: ALADIN (ČHMÚ, 1 km, jen Česko a kousek okolí, po 6 h). ICON-D2 (DWD, 2,2 km, po 3 h, asi 48 h dopředu). AROME (GeoSphere Austria, 2,5 km, po 3 h). HARMONIE (dánský DMI, 2 km, po 3 h). ICON-EU (DWD, 7 km) a ECMWF (9 km) jsou hrubší, berte je jako kontrolu. Vybraný model kreslí mapu a tlustou čáru v grafu, ostatní jsou tenké. Klepnutím na název pod grafem model vyberete. Čára modelu končí tam, kde končí jeho předpověď.</div>
+    <div class="rowlab">Modely: ALADIN (ČHMÚ, 1 km, jen Česko a kousek okolí, po 6 h). ICON-D2 (DWD, 2,2 km, po 3 h, asi 48 h dopředu). AROME (GeoSphere Austria, 2,5 km, po 3 h). HARMONIE (dánský DMI, 2 km, po 3 h). Vybraný model kreslí mapu a tlustou čáru v grafu, ostatní jsou tenké. Klepnutím na název pod grafem model vyberete. Čára modelu končí tam, kde končí jeho předpověď.</div>
     <div class="rowlab">Model počítá vítr 10 m nad zemí a průměr za krátkou chvíli. U břehu, za lesem nebo v údolí bývá vítr slabší a nárazovitější. Malé nádrže model jako vodu nevidí.</div>
     <div class="rowlab">Stanice ČHMÚ zapnete teploměrem v mapě. Ukazujeme je jen u aktuální hodiny. Číslo je průměr za 10 minut, nárazy jsou maximum. Vybledlý štítek znamená starší měření. Výšku čidla najdete v detailu.</div>
     <div class="rowlab">Barevný pás pod grafem a tečka u textu hodnotí, jestli se pojede na lodi RS Feva. Bere průměrný vítr W v 10 m a nejsilnější poryv G v dané hodině. Červená: W pod 2 m/s, nebo W od 13 m/s či poryvy od 16 m/s. Žlutá: W pod 3 m/s, nebo W nad 8 m/s či poryvy od 12 m/s. Jinak zelená. Samotné poryvy zelenou nezapnou.</div>
@@ -462,7 +463,7 @@ footer a{color:var(--accent)}
     <div class="rowlab">Lodní režim skryje zbytek předpovědi. Ikona mráčku vedle Moje poloha ho vypne. Hledání místa v lodním režimu přesune bod na mapě.</div>
     <div class="rowlab">Barvu a šipky mezi body mřížky dopočítáváme. Přesné číslo pro vybraný bod je nahoře a v grafu.</div>
     <div class="rowlab">Pole větru se načítá pro výřez mapy. Posun na nové místo znamená jeden dotaz na Open-Meteo.</div>
-    <div class="rowlab">Zdroje: předpověď <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> (ČHMÚ, DWD, GeoSphere Austria, DMI, ECMWF), měření <a href="https://opendata.chmi.cz/" target="_blank" rel="noopener">ČHMÚ</a> pod licencí <a href="https://creativecommons.org/licenses/by/4.0/deed.cs" target="_blank" rel="noopener">CC BY 4.0</a>. Mapa © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">přispěvatelé OpenStreetMap</a>.</div>
+    <div class="rowlab">Zdroje: předpověď <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> (ČHMÚ, DWD, GeoSphere Austria, DMI), měření <a href="https://opendata.chmi.cz/" target="_blank" rel="noopener">ČHMÚ</a> pod licencí <a href="https://creativecommons.org/licenses/by/4.0/deed.cs" target="_blank" rel="noopener">CC BY 4.0</a>. Mapa © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">přispěvatelé OpenStreetMap</a>.</div>
     </details>
     <details class="info ronly"><summary>Vysvětlivky</summary>
     <div class="rkey"><span><i style="background:var(--line)"></i>naměřeno</span><span id="rkey"><i style="background:var(--fc1)"></i>předpověď 1 h</span><span id="rkey2"><i style="background:var(--fc2)"></i>odhad 2 a 3 h</span></div>
@@ -807,6 +808,53 @@ function outlook(rows){
   return `${what} ${when} od ${rows[i].hr}:00, asi ${j - i} h.${amt}${pct}`;
 }
 
+/* Frost, fog, hail and ice risks in the next 48 h, as short sentences. */
+const ICE_CODES = [56, 57, 66, 67];
+function hazards(d){
+  const R = d.rows, out = [];
+  if(!R.length) return out;
+  const day = r => r.time.slice(0, 10), phr = r => dayPhrase(day(r), d.today).toLowerCase();
+  const span = (i, f) => { let j = i; while(j < R.length && f(R[j])) j++; return j; };
+  const end = (i, j) => j >= R.length ? "" : day(R[j]) === day(R[i]) ? ` do ${R[j].hr}:00` :
+    dayPhrase(day(R[j]), day(R[i])) !== "Zítra" ? `, asi ${j - i} h` : R[j].hr === 0 ? " do půlnoci" :
+    day(R[i]) === d.today ? ` do zítra ${R[j].hr}:00` : ` do ${R[j].hr}:00`;
+  const when = (i, j) => i === 0 ? "teď" + end(i, j) : `${phr(R[i])} od ${R[i].hr}:00` + end(i, j);
+  const first = f => { const i = R.findIndex(f); return i < 0 ? null : {i, j:span(i, f)}; };
+  const rain = r => splitP(r).rn, snow = r => splitP(r).sn;
+  // Frost
+  const fr = r => has(r.t) && r.t < 0;
+  if(fr(R[0])){
+    const j = span(0, fr), mn = Math.min(...R.slice(0, j).map(r => r.t));
+    out.push({t: j >= R.length ? `Mrzne celých 48 h, až ${deg(mn)}.` : `Mrzne${end(0, j)}, nejvíc ${deg(mn)}.`});
+  } else {
+    const f = first(fr);
+    if(f) out.push({t:`Mrznout začne ${phr(R[f.i])} kolem ${R[f.i].hr}:00, až ${deg(Math.min(...R.slice(f.i, f.j).map(r => r.t)))}.`});
+  }
+  // Glaze: freezing rain or drizzle, or rain falling at or below freezing.
+  const gl = r => ICE_CODES.includes(r.code) || (rain(r) >= .1 && has(r.t) && r.t <= .5);
+  const g = first(gl);
+  if(g) out.push({t:`Hrozí ledovka (mrznoucí déšť) ${when(g.i, g.j)}.`, warn:true});
+  // Black ice: wet from rain in the last 6 hours, then freezing.
+  const S = d.slots.filter(x => x.span === 1), k0 = S.findIndex(x => x.time === R[0].time);
+  const wetBefore = i => { const k = k0 + i; if(k0 < 0) return false; for(let q = Math.max(0, k - 6); q < k; q++) if(rain(S[q]) >= .1 && S[q].t > -1) return true; return false; };
+  const ni = R.findIndex((r, i) => has(r.t) && r.t <= 0 && !gl(r) && wetBefore(i));
+  if(ni >= 0 && (!g || ni < g.i || ni >= g.j)) out.push({t:`Hrozí náledí ${ni === 0 ? "teď" : phr(R[ni]) + " od " + R[ni].hr + ":00"}, mokro zamrzá.`, warn:true});
+  // Rime: freezing fog, or saturated air below freezing.
+  const rime = r => r.code === 48 || (r.code === 45 && r.t < 0) || (has(r.rh) && r.rh >= 98 && has(r.t) && r.t <= -1 && rain(r) < .1 && snow(r) < .05);
+  const ri = first(rime);
+  if(ri) out.push({t:`Hrozí námraza (mrznoucí mlha) ${when(ri.i, ri.j)}.`, warn:true});
+  else {
+    const fog = first(r => r.code === 45);
+    if(fog) out.push({t:`Mlha ${when(fog.i, fog.j)}.`});
+  }
+  // Thunderstorms, with hail if the model says so.
+  const hail = first(r => r.code === 96 || r.code === 99), storm = first(r => has(r.code) && r.code >= 95);
+  if(hail) out.push({t:`Bouřky s kroupami ${when(hail.i, hail.j)}.`, warn:true});
+  else if(storm) out.push({t:`Bouřky ${when(storm.i, storm.j)}.`});
+  return out;
+}
+const hazardsHTML = d => hazards(d).map(h => h.warn ? ` <b class="hz">${esc(h.t)}</b>` : " " + esc(h.t)).join("");
+
 /* Stations (ČHMÚ, mirrored to GitHub every 15 min) */
 const STATIONS_URL = "https://raw.githubusercontent.com/abcmedabc/abc/data/chmi.json";
 const fmt1 = v => v.toFixed(1).replace(".", ",");
@@ -963,7 +1011,7 @@ function headsUp(d){
   const list = [...days.values()].sort((a, b) => a.date < b.date ? -1 : 1).slice(0, 7);
   const lv = Object.fromEntries(reliability().map(r => [r.date, r.level]));
   const out = new Map(), add = (date, txt) => { if(!out.has(date)) out.set(date, []); out.get(date).push(txt); };
-  const freezingNow = has(d.rows[0].t) && d.rows[0].t <= 0;
+  const freezingNow = d.rows.some(r => has(r.t) && r.t < 0), end48 = d.rows[d.rows.length - 1].time.slice(0, 10);
   let frostSaid = freezingNow, snowSaid = false, windSaid = false, heatSaid = false;
   list.forEach((x, i) => {
     if(!isFinite(x.min)) return;
@@ -971,7 +1019,7 @@ function headsUp(d){
     else if(x.min <= -10) add(x.date, "silný mráz, až " + deg(x.min));
     if(!snowSaid && x.snow >= 1){ add(x.date, (x.mix ? "déšť se sněhem, sněhu " : "sněžení, ") + "asi " + fmtCM(x.snow)); snowSaid = true; }
     if(x.rain >= 15) add(x.date, "vydatný déšť, asi " + Math.round(x.rain) + " mm");
-    if(x.storm) add(x.date, "bouřky");
+    if(x.storm && x.date > end48) add(x.date, "bouřky");
     if(!windSaid && x.gust >= 15){ add(x.date, (x.gust >= 25 ? "velmi silný vítr" : "silný vítr") + ", nárazy až " + Math.round(x.gust) + " m/s"); windSaid = true; }
     if(!heatSaid && x.max >= 30){ add(x.date, "vedro, až " + deg(x.max)); heatSaid = true; }
     const prev = list[i - 1];
@@ -1124,7 +1172,7 @@ function renderNow(){
        ${fact("Vítr", has(w) ? Math.round(w) + " m/s" : "–", has(g) ? "nárazy " + Math.round(g) : "", "var(--wind)", has(w) ? Math.max(w / 14, has(g) ? g / 24 : 0) : 0)}
        ${fact("Vlhkost", has(rh) ? Math.round(rh) + " %" : "–", "", "var(--hum)", has(rh) ? Math.max(0, (rh - 40) / 60) * .7 : 0)}
      </div>
-     <div class="outlook">${esc(outlook(d.rows))}${headsUp(d)}</div>${alertsHTML()}`;
+     <div class="outlook">${esc(outlook(d.rows))}${hazardsHTML(d)}${headsUp(d)}</div>${alertsHTML()}`;
 }
 
 function renderModels(){
@@ -1871,9 +1919,7 @@ const WM = {
   aladin:  {api:"chmi_aladin_cz_1km", meta:"chmi_aladin_cz_1km", name:"ALADIN", desc:"ALADIN 1 km (ČHMÚ)", col:"var(--ink)", dom:[48.5, 12.0, 51.09, 18.99]},
   icond2:  {api:"icon_d2", meta:"dwd_icon_d2", name:"ICON-D2", desc:"ICON-D2 2,2 km (DWD)", col:"#2f7fd0", dom:[43.2, -3.9, 58.0, 20.3]},
   arome:   {api:"geosphere_arome_austria", meta:"geosphere_arome_austria", name:"AROME", desc:"AROME 2,5 km (GeoSphere, Rakousko)", col:"#1f9a6e", dom:[43.0, 5.5, 51.8, 22.1]},
-  harmonie:{api:"dmi_harmonie_arome_europe", meta:"dmi_harmonie_arome_europe", name:"HARMONIE", desc:"HARMONIE 2 km (DMI, Dánsko)", col:"#8a5cc4", dom:[45.0, 2.0, 57.0, 28.0]},
-  iconeu:  {api:"icon_eu", meta:"dwd_icon_eu", name:"ICON-EU", desc:"ICON-EU 7 km (DWD)", col:"#d98a1f", dom:[29.5, -23.5, 70.5, 62.5]},
-  ecmwf:   {api:"ecmwf_ifs", meta:"ecmwf_ifs", name:"ECMWF", desc:"ECMWF IFS 9 km", col:"#b5523b", dom:[-90, -180, 90, 180]}
+  harmonie:{api:"dmi_harmonie_arome_europe", meta:"dmi_harmonie_arome_europe", name:"HARMONIE", desc:"HARMONIE 2 km (DMI, Dánsko)", col:"#8a5cc4", dom:[45.0, 2.0, 57.0, 28.0]}
 };
 const WKEYS = Object.keys(WM), KT = 1.943844, RAD = Math.PI / 180, WH = 48;
 // One fixed scale (m/s) for wind and gusts.
