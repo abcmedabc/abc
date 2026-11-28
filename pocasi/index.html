@@ -57,6 +57,9 @@ h2{font-family:var(--display);font-size:1.05rem;font-weight:700;margin:0}
 .loc button{height:48px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--card);
   display:flex;align-items:center;gap:8px;white-space:nowrap;font-weight:500}
 .loc button svg{width:20px;height:20px;color:var(--accent)}
+.loc .boat{padding:0 12px}
+.loc .boat svg{width:24px;height:24px;fill:none;stroke:var(--accent);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+body.boat main>.loc{display:flex!important}
 .results{position:absolute;top:54px;left:0;right:0;z-index:5;list-style:none;margin:0;padding:6px;
   background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.18)}
 .results[hidden]{display:none}
@@ -197,10 +200,6 @@ h2{font-family:var(--display);font-size:1.05rem;font-weight:700;margin:0}
 /* Wind mode */
 .radar:not(.wmode) .wonly,.radar.wmode .ronly{display:none!important}
 .w-top,.w-tg,.w-leg,.w-st,.w-chart .w-key{zoom:.8}
-.leaflet-bar.rrow{display:flex}
-.leaflet-bar.rrow a{border-bottom:none;border-right:1px solid #ccc;border-radius:0}
-.leaflet-bar.rrow a:first-child{border-radius:4px 0 0 4px}
-.leaflet-bar.rrow a:last-child{border-radius:0 4px 4px 0;border-right:none}
 #map.wmode .leaflet-radar-pane,#map.wmode .leaflet-radarde-pane,#map.wmode .leaflet-radarrv-pane,#map.wmode [class*="leaflet-rvf"]{display:none}
 #map.wmode.fut::after{display:none}
 #map.wmode{cursor:crosshair}
@@ -212,7 +211,7 @@ h2{font-family:var(--display);font-size:1.05rem;font-weight:700;margin:0}
 .w-dot{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:6px;vertical-align:0}
 .w-sum{zoom:.8;padding:0 16px 9px;font-size:1.05rem;line-height:1.35}
 .w-chart .w-key i.s{width:12px;height:8px;border:0;border-radius:2px}
-body.boat main>*:not(.radar){display:none!important}
+body.boat main>*:not(.radar):not(.loc){display:none!important}
 .w-top .l2{color:var(--muted);font-size:.9rem;margin-top:1px}
 .w-top .hint{color:var(--accent)}
 .w-tg{display:flex;flex-wrap:wrap;gap:6px 8px;padding:8px 16px 0}
@@ -220,7 +219,7 @@ body.boat main>*:not(.radar){display:none!important}
 .w-seg button{border:0;background:var(--card);padding:5px 10px;font-size:.9rem;color:var(--muted)}
 .w-seg button+button{border-left:1px solid var(--line)}
 .w-seg button[aria-pressed="true"]{background:var(--ink);color:var(--card);font-weight:600}
-.w-leg{display:flex;flex-direction:column;gap:2px;padding:8px 16px 0;font-size:.85rem;color:var(--muted)}
+.w-leg{display:flex;flex-direction:column;gap:2px;padding:8px 16px 6px;font-size:.85rem;color:var(--muted)}
 .w-leg .bar{position:relative;height:9px;border-radius:5px;width:100%;max-width:420px}
 .w-leg .tk{position:relative;height:14px;width:100%;max-width:420px}
 .w-leg .tk span{position:absolute;transform:translateX(-50%);font-variant-numeric:tabular-nums}
@@ -400,6 +399,7 @@ footer a{color:var(--accent)}
   <form class="loc" id="locform" autocomplete="off">
     <input id="q" type="search" placeholder="Město, ulice nebo třeba Praha 6" aria-label="Hledat místo" enterkeyhint="search">
     <button type="button" id="geo" aria-label="Použít moji polohu"><svg class="ico" style="stroke:var(--accent)"><use href="#i-pin"/></svg><span>Moje poloha</span></button>
+    <button type="button" id="boat" class="boat"></button>
     <ul class="results" id="results" hidden></ul>
   </form>
 
@@ -430,11 +430,12 @@ footer a{color:var(--accent)}
       <button type="button" id="rplay" aria-label="Přehrát"><svg viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z"/></svg></button>
       <input type="range" id="rslider" min="0" max="0" value="0" aria-label="Čas radarového snímku">
     </div>
-    <div class="w-top wonly" id="wtop" aria-live="polite"></div>
     <div class="rctl wonly">
       <button type="button" id="wplay" aria-label="Přehrát"><svg viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z"/></svg></button>
       <input type="range" id="wslider" min="0" max="47" value="0" aria-label="Hodina předpovědi větru">
     </div>
+    <div class="w-chart wonly" id="wchart"></div>
+    <div class="w-top wonly" id="wtop" aria-live="polite"></div>
     <div class="w-tg wonly">
       <div class="w-seg" id="wsF" role="group" aria-label="Barva mapy"><button type="button" data-v="0">Vítr</button><button type="button" data-v="1">Poryvy</button></div>
       <div class="w-seg" id="wsU" role="group" aria-label="Jednotky"><button type="button" data-v="ms">m/s</button><button type="button" data-v="kt">uzly</button></div>
@@ -442,7 +443,6 @@ footer a{color:var(--accent)}
       <div class="w-seg" id="wsA"><button type="button" id="wanim">Animace</button></div>
     </div>
     <div class="w-leg wonly" id="wleg"></div>
-    <div class="w-chart wonly" id="wchart"></div>
     <div class="w-st wonly" id="wst"></div>
     <details class="info w-cmp wonly"><summary>Srovnání modelů <span id="wcmpsum"></span></summary><div id="wcmp"></div></details>
     <details class="info wonly"><summary>Vysvětlivky</summary>
@@ -452,10 +452,10 @@ footer a{color:var(--accent)}
     <div class="rowlab">Poryvy jsou nejsilnější náraz za předchozí hodinu. I při zobrazení poryvů ukazují šipky směr průměrného větru. Kde model poryvy nedává, zůstane mapa prázdná.</div>
     <div class="rowlab">ALADIN je model ČHMÚ s rastrem 1 km. Pokrývá Česko a kousek okolí a počítá se každých 6 hodin. ICON-D2 je model DWD s rastrem 2,2 km, počítá se každé 3 hodiny a sahá asi 48 hodin dopředu. Čára modelu končí tam, kde končí jeho předpověď.</div>
     <div class="rowlab">Model počítá vítr 10 m nad zemí a průměr za krátkou chvíli. U břehu, za lesem nebo v údolí bývá vítr slabší a nárazovitější. Malé nádrže model jako vodu nevidí.</div>
-    <div class="rowlab">Stanice ČHMÚ ukazujeme jen u aktuální hodiny. Číslo je průměr za 10 minut, nárazy jsou maximum. Vybledlý štítek znamená starší měření. Výšku čidla najdete v detailu.</div>
+    <div class="rowlab">Stanice ČHMÚ zapnete teploměrem v mapě. Ukazujeme je jen u aktuální hodiny. Číslo je průměr za 10 minut, nárazy jsou maximum. Vybledlý štítek znamená starší měření. Výšku čidla najdete v detailu.</div>
     <div class="rowlab">Barevný pás pod grafem a tečka u textu hodnotí, jestli se pojede na lodi RS Feva. Bere průměrný vítr W v 10 m a nejsilnější poryv G v dané hodině. Červená: W pod 2 m/s, nebo W od 13 m/s či poryvy od 16 m/s. Žlutá: W pod 3 m/s, nebo W nad 8 m/s či poryvy od 12 m/s. Jinak zelená. Samotné poryvy zelenou nezapnou.</div>
     <div class="rowlab">Každý model hodnotíme zvlášť. Když se liší, je pás žlutý a u textu jsou oba odhady. Šedá znamená bez dat. Zelená od 3 m/s má rezervu: model počítá vítr ve 10 m a po hladině se vítr liší. Například Cena Šumavy 2022 na Lipně měla minimum pro start 2,5 m/s na úrovni paluby. O startu vždy rozhoduje závodní komise.</div>
-    <div class="rowlab">Lodní režim skryje zbytek předpovědi. Ikona mráčku v mapě ho vypne.</div>
+    <div class="rowlab">Lodní režim skryje zbytek předpovědi. Ikona mráčku vedle Moje poloha ho vypne. Hledání místa v lodním režimu přesune bod na mapě.</div>
     <div class="rowlab">Barvu a šipky mezi body mřížky dopočítáváme. Přesné číslo pro vybraný bod je nahoře a v grafu.</div>
     <div class="rowlab">Pole větru se načítá pro výřez mapy. Posun na nové místo znamená jeden dotaz na Open-Meteo.</div>
     <div class="rowlab">Zdroje: předpověď <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> (ČHMÚ ALADIN, DWD ICON-D2), měření <a href="https://opendata.chmi.cz/" target="_blank" rel="noopener">ČHMÚ</a> pod licencí <a href="https://creativecommons.org/licenses/by/4.0/deed.cs" target="_blank" rel="noopener">CC BY 4.0</a>. Mapa © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">přispěvatelé OpenStreetMap</a>.</div>
@@ -859,7 +859,7 @@ function stationCard(x){
 const SC = { minZoom: 10, maxKm: 15, maxAge: 30 * 60e3 };
 const sc = { data: new Map(), fetched: new Map(), busy: false };
 async function scLoad(){
-  if(!radar.map || !radar.showSt || sc.busy || radar.map.getZoom() < SC.minZoom) return;
+  if(!radar.map || !radar.showSt || wind.on || sc.busy || radar.map.getZoom() < SC.minZoom) return;
   const c = radar.map.getCenter(), b = radar.map.getBounds();
   const r = Math.min(SC.maxKm, Math.ceil(km(c.lat, c.lng, b.getNorth(), b.getEast())));
   const key = c.lat.toFixed(2) + "," + c.lng.toFixed(2) + "," + r;
@@ -910,7 +910,7 @@ function scCard(x){
 function stationsDraw(){
   if(!radar.map || !radar.st || radar.popOpen) return;
   radar.st.clearLayers();
-  if(!radar.showSt){ $("stkey").hidden = true; return; }
+  if(!(wind.on ? wind.showSt : radar.showSt)){ $("stkey").hidden = true; return; }
   if(wind.on) return wStations();
   const z = radar.map.getZoom(), p = state.place || DEFAULT_PLACE, b = radar.map.getBounds().pad(.1), taken = [];
   const near = (a, c) => km(p.lat, p.lon, a.lat, a.lon) - km(p.lat, p.lon, c.lat, c.lon);
@@ -1289,6 +1289,7 @@ function setPlace(p){
   const rec = [p, ...store.get("pocasi.recent", []).filter(r => r.name !== p.name || r.sub !== p.sub)].slice(0, 5);
   store.set("pocasi.recent", rec);
   state.resetScroll = true; notice(""); load(); radarCenter(); stationsDraw(); ensureRegion();
+  if(wind.on){ wind.pt = {lat:p.lat, lon:p.lon, tap:true}; store.set("pocasi.wpt", wind.pt); radar.map.setView([p.lat, p.lon], 11); wPtMarker(); wPoint(); }
 }
 function selectModel(id){
   const d = state.data[id]; if(d && d.error) return;
@@ -1875,7 +1876,7 @@ function wColor(s){
 }
 const reduceMotion = !!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
 const wind = { on:false, unit:store.get("pocasi.wunit", "ms"), gust:store.get("pocasi.wgust", false), model:store.get("pocasi.wmodel", "aladin"),
-  anim:store.get("pocasi.wanim", !reduceMotion), pt:store.get("pocasi.wpt", null), idx:0, h0:0, pd:null, grids:{}, meta:{},
+  anim:store.get("pocasi.wanim", !reduceMotion), showSt:store.get("pocasi.wstations", false), pt:store.get("pocasi.wpt", null), idx:0, h0:0, pd:null, grids:{}, meta:{},
   cache:new Map(), timer:0, pseq:0, gseq:0, sseq:0, gbusy:false, pbusy:false, stm:new Map() };
 const wAxis = i => wind.h0 + i * 3600;
 const wU = v => wind.unit === "kt" ? v * KT : v;
@@ -2337,6 +2338,7 @@ function wMode(on){
   $("rh2").textContent = on ? "Vítr" : "Radar";
   $("map").setAttribute("aria-label", on ? "Mapa větru. Klepnutím vyberete bod." : "Mapa srážek z radaru ČHMÚ");
   if(wind.btn) wind.btn();
+  if(radar.stSync) radar.stSync();
   if(radar.map) radar.map.closePopup();
   if(on){
     radarStop(); wCanvas();
@@ -2380,13 +2382,12 @@ function radarInit(){
   });
   radar.map.on("popupclose", () => { radar.popOpen = false; $("map").classList.remove("pop"); setTimeout(stationsDraw, 0); });
   const Me = L.Control.extend({ options:{position:"topleft"}, onAdd(){
-    const box = L.DomUtil.create("div", "leaflet-bar leaflet-control rrow"), a = L.DomUtil.create("a", "rme", box), w = L.DomUtil.create("a", "rme rsail", box);
-    w.href = "#"; w.setAttribute("role", "button");
+    const box = L.DomUtil.create("div", "leaflet-bar leaflet-control"), a = L.DomUtil.create("a", "rme", box), w = $("boat");
     const BOAT = '<svg viewBox="0 0 24 24"><path d="M12 3v13"/><path d="M12 4.5l6.5 10H12"/><path d="M10 7.5l-4.5 7H10"/><path d="M3.5 17.5h17l-2.6 3H6.1z"/></svg>';
     wind.btn = () => { w.innerHTML = wind.on ? '<svg viewBox="0 0 24 24"><path d="M7 18.5h10.5a4 4 0 0 0 .3-8 6 6 0 0 0-11.5 1.6A3.3 3.3 0 0 0 7 18.5z"/></svg>' : BOAT;
       w.title = wind.on ? "Zpět na počasí" : "Lodní režim: vítr pro jachting"; w.setAttribute("aria-label", w.title); w.setAttribute("aria-pressed", String(wind.on)); };
     wind.btn();
-    L.DomEvent.on(w, "click", e => { L.DomEvent.stop(e); wMode(!wind.on); });
+    w.onclick = () => wMode(!wind.on);
     a.href = "#"; a.title = "Na moji polohu"; a.setAttribute("role", "button"); a.setAttribute("aria-label", "Vycentrovat na moji polohu");
     a.innerHTML = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>';
     L.DomEvent.on(a, "click", e => { L.DomEvent.stop(e); centerMe(); });
@@ -2398,11 +2399,14 @@ function radarInit(){
   const St = L.Control.extend({ options:{position:"topleft"}, onAdd(){
     const box = L.DomUtil.create("div", "leaflet-bar leaflet-control"), a = L.DomUtil.create("a", "rme rst", box);
     a.href = "#"; a.setAttribute("role", "button");
-    const sync = () => { a.classList.toggle("off", !radar.showSt); a.title = radar.showSt ? "Skrýt stanice" : "Zobrazit stanice";
-      a.setAttribute("aria-label", a.title); a.setAttribute("aria-pressed", String(radar.showSt)); };
+    const sync = () => { const on = wind.on ? wind.showSt : radar.showSt; a.classList.toggle("off", !on); a.title = on ? "Skrýt stanice" : "Zobrazit stanice";
+      a.setAttribute("aria-label", a.title); a.setAttribute("aria-pressed", String(on)); };
+    radar.stSync = sync;
     a.innerHTML = '<svg viewBox="0 0 24 24"><path d="M10 13.5V5a2 2 0 1 1 4 0v8.5a4 4 0 1 1-4 0z"/><path d="M12 9v6"/></svg>';
     sync();
-    L.DomEvent.on(a, "click", e => { L.DomEvent.stop(e); radar.showSt = !radar.showSt; store.set("pocasi.stations", radar.showSt);
+    L.DomEvent.on(a, "click", e => { L.DomEvent.stop(e);
+      if(wind.on){ wind.showSt = !wind.showSt; store.set("pocasi.wstations", wind.showSt); }
+      else { radar.showSt = !radar.showSt; store.set("pocasi.stations", radar.showSt); }
       sync(); radar.map.closePopup(); stationsDraw(); if(radar.showSt) scLoad(); });
     L.DomEvent.disableClickPropagation(box);
     return box;
