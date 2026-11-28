@@ -839,10 +839,12 @@ function hazards(d){
   const wetBefore = i => { const k = k0 + i; if(k0 < 0) return false; for(let q = Math.max(0, k - 6); q < k; q++) if(rain(S[q]) >= .1 && S[q].t > -1) return true; return false; };
   const ni = R.findIndex((r, i) => has(r.t) && r.t <= 0 && !gl(r) && wetBefore(i));
   if(ni >= 0 && (!g || ni < g.i || ni >= g.j)) out.push({t:`Hrozí náledí ${ni === 0 ? "teď" : phr(R[ni]) + " od " + R[ni].hr + ":00"}, mokro zamrzá.`, warn:true});
-  // Rime: freezing fog, or saturated air below freezing.
-  const rime = r => r.code === 48 || (r.code === 45 && r.t < 0) || (has(r.rh) && r.rh >= 98 && has(r.t) && r.t <= -1 && rain(r) < .1 && snow(r) < .05);
-  const ri = first(rime);
-  if(ri) out.push({t:`Hrozí námraza (mrznoucí mlha) ${when(ri.i, ri.j)}.`, warn:true});
+  // Rime: only when the model itself forecasts freezing fog for at least 3 hours. High humidity alone is not enough
+  // (clear frosty nights give hoarfrost, not rime). Said softly: ČHMÚ warnings, if any, are shown below.
+  const rime = r => r.code === 48 || (r.code === 45 && has(r.t) && r.t < 0);
+  let ri = null;
+  for(let i = 0; i < R.length && !ri; i++) if(rime(R[i])){ const j = span(i, rime); if(j - i >= 3) ri = {i, j}; else i = j; }
+  if(ri) out.push({t:`Možná mrznoucí mlha a slabá námraza ${when(ri.i, ri.j)}.`});
   else {
     const fog = first(r => r.code === 45);
     if(fog) out.push({t:`Mlha ${when(fog.i, fog.j)}.`});
