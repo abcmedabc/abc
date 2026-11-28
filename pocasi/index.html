@@ -227,9 +227,13 @@ body.boat main>*:not(.radar):not(.loc){display:none!important}
 .w-leg .tk span.end{transform:translateX(-100%)}
 .w-chart{padding:6px 10px 0}
 .w-chart svg{display:block;width:100%;touch-action:pan-y;font:11px var(--body);font-variant-numeric:tabular-nums}
-.w-chart .w-key{display:flex;flex-wrap:wrap;gap:2px 12px;padding:0 8px 2px;font-size:.85rem;color:var(--muted)}
+.w-chart .w-key{display:flex;flex-wrap:wrap;gap:2px 12px;padding:2px 8px 2px;font-size:.85rem;color:var(--muted)}
 .w-chart .w-key i{display:inline-block;width:16px;height:0;border-top:2.5px solid var(--ink);vertical-align:middle;margin-right:4px}
-.w-chart .w-key i.d{border-top:2px dashed var(--accent)}
+.w-chart .w-key button{border:0;background:none;padding:2px 0;color:inherit;font:inherit}
+.w-chart .w-key button.on{color:var(--ink);font-weight:600}
+.w-sel{height:32px;border-radius:9px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:.9rem;padding:0 6px;max-width:100%}
+.w-tb .g{color:var(--muted);font-size:.85em}
+.w-cmp .w-tb td,.w-cmp .w-tb th{padding-right:9px}
 .w-chart .w-key i.b{height:9px;border:0;background:rgba(232,100,45,.4);border-radius:2px}
 .w-chart .w-note{padding:4px 8px 0;font-size:.85rem;color:var(--muted)}
 .w-st{padding:8px 16px 0;font-size:.95rem}
@@ -439,7 +443,7 @@ footer a{color:var(--accent)}
     <div class="w-tg wonly">
       <div class="w-seg" id="wsF" role="group" aria-label="Barva mapy"><button type="button" data-v="0">Vítr</button><button type="button" data-v="1">Poryvy</button></div>
       <div class="w-seg" id="wsU" role="group" aria-label="Jednotky"><button type="button" data-v="ms">m/s</button><button type="button" data-v="kt">uzly</button></div>
-      <div class="w-seg" id="wsM" role="group" aria-label="Model"><button type="button" data-v="aladin">ALADIN</button><button type="button" data-v="icond2">ICON-D2</button></div>
+      <select id="wsel" class="w-sel" aria-label="Model pro mapu a hlavní čáru"></select>
       <div class="w-seg" id="wsA"><button type="button" id="wanim">Animace</button></div>
     </div>
     <div class="w-leg wonly" id="wleg"></div>
@@ -450,7 +454,7 @@ footer a{color:var(--accent)}
     <div class="rowlab">Barva ukazuje sílu větru, po přepnutí sílu poryvů. Stupnice je pevná, stejná barva je vždy stejná rychlost.</div>
     <div class="rowlab">Šipky ukazují, kam vítr vane. Text říká, odkud vane: „od Z · 270°“ je západní vítr a šipka míří doprava. Při bezvětří šipky nekreslíme.</div>
     <div class="rowlab">Poryvy jsou nejsilnější náraz za předchozí hodinu. I při zobrazení poryvů ukazují šipky směr průměrného větru. Kde model poryvy nedává, zůstane mapa prázdná.</div>
-    <div class="rowlab">ALADIN je model ČHMÚ s rastrem 1 km. Pokrývá Česko a kousek okolí a počítá se každých 6 hodin. ICON-D2 je model DWD s rastrem 2,2 km, počítá se každé 3 hodiny a sahá asi 48 hodin dopředu. Čára modelu končí tam, kde končí jeho předpověď.</div>
+    <div class="rowlab">Modely: ALADIN (ČHMÚ, 1 km, jen Česko a kousek okolí, po 6 h). ICON-D2 (DWD, 2,2 km, po 3 h, asi 48 h dopředu). AROME (GeoSphere Austria, 2,5 km, po 3 h). HARMONIE (dánský DMI, 2 km, po 3 h). ICON-EU (DWD, 7 km) a ECMWF (9 km) jsou hrubší, berte je jako kontrolu. Vybraný model kreslí mapu a tlustou čáru v grafu, ostatní jsou tenké. Klepnutím na název pod grafem model vyberete. Čára modelu končí tam, kde končí jeho předpověď.</div>
     <div class="rowlab">Model počítá vítr 10 m nad zemí a průměr za krátkou chvíli. U břehu, za lesem nebo v údolí bývá vítr slabší a nárazovitější. Malé nádrže model jako vodu nevidí.</div>
     <div class="rowlab">Stanice ČHMÚ zapnete teploměrem v mapě. Ukazujeme je jen u aktuální hodiny. Číslo je průměr za 10 minut, nárazy jsou maximum. Vybledlý štítek znamená starší měření. Výšku čidla najdete v detailu.</div>
     <div class="rowlab">Barevný pás pod grafem a tečka u textu hodnotí, jestli se pojede na lodi RS Feva. Bere průměrný vítr W v 10 m a nejsilnější poryv G v dané hodině. Červená: W pod 2 m/s, nebo W od 13 m/s či poryvy od 16 m/s. Žlutá: W pod 3 m/s, nebo W nad 8 m/s či poryvy od 12 m/s. Jinak zelená. Samotné poryvy zelenou nezapnou.</div>
@@ -458,7 +462,7 @@ footer a{color:var(--accent)}
     <div class="rowlab">Lodní režim skryje zbytek předpovědi. Ikona mráčku vedle Moje poloha ho vypne. Hledání místa v lodním režimu přesune bod na mapě.</div>
     <div class="rowlab">Barvu a šipky mezi body mřížky dopočítáváme. Přesné číslo pro vybraný bod je nahoře a v grafu.</div>
     <div class="rowlab">Pole větru se načítá pro výřez mapy. Posun na nové místo znamená jeden dotaz na Open-Meteo.</div>
-    <div class="rowlab">Zdroje: předpověď <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> (ČHMÚ ALADIN, DWD ICON-D2), měření <a href="https://opendata.chmi.cz/" target="_blank" rel="noopener">ČHMÚ</a> pod licencí <a href="https://creativecommons.org/licenses/by/4.0/deed.cs" target="_blank" rel="noopener">CC BY 4.0</a>. Mapa © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">přispěvatelé OpenStreetMap</a>.</div>
+    <div class="rowlab">Zdroje: předpověď <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> (ČHMÚ, DWD, GeoSphere Austria, DMI, ECMWF), měření <a href="https://opendata.chmi.cz/" target="_blank" rel="noopener">ČHMÚ</a> pod licencí <a href="https://creativecommons.org/licenses/by/4.0/deed.cs" target="_blank" rel="noopener">CC BY 4.0</a>. Mapa © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">přispěvatelé OpenStreetMap</a>.</div>
     </details>
     <details class="info ronly"><summary>Vysvětlivky</summary>
     <div class="rkey"><span><i style="background:var(--line)"></i>naměřeno</span><span id="rkey"><i style="background:var(--fc1)"></i>předpověď 1 h</span><span id="rkey2"><i style="background:var(--fc2)"></i>odhad 2 a 3 h</span></div>
@@ -1862,11 +1866,16 @@ async function radarLoad(){
   radarPaint(); radarNote();
 }
 /* ===== Wind mode for sailing: ALADIN 1 km and ICON-D2 from Open-Meteo, ČHMÚ wind measurements ===== */
+// Model areas are lat/lon boxes from Open-Meteo metadata. Asking outside fails the whole request.
 const WM = {
-  aladin: {api:"chmi_aladin_cz_1km", meta:"chmi_aladin_cz_1km", name:"ALADIN", desc:"ALADIN 1 km"},
-  icond2: {api:"icon_d2", meta:"dwd_icon_d2", name:"ICON-D2", desc:"ICON-D2 2,2 km"}
+  aladin:  {api:"chmi_aladin_cz_1km", meta:"chmi_aladin_cz_1km", name:"ALADIN", desc:"ALADIN 1 km (ČHMÚ)", col:"var(--ink)", dom:[48.5, 12.0, 51.09, 18.99]},
+  icond2:  {api:"icon_d2", meta:"dwd_icon_d2", name:"ICON-D2", desc:"ICON-D2 2,2 km (DWD)", col:"#2f7fd0", dom:[43.2, -3.9, 58.0, 20.3]},
+  arome:   {api:"geosphere_arome_austria", meta:"geosphere_arome_austria", name:"AROME", desc:"AROME 2,5 km (GeoSphere, Rakousko)", col:"#1f9a6e", dom:[43.0, 5.5, 51.8, 22.1]},
+  harmonie:{api:"dmi_harmonie_arome_europe", meta:"dmi_harmonie_arome_europe", name:"HARMONIE", desc:"HARMONIE 2 km (DMI, Dánsko)", col:"#8a5cc4", dom:[45.0, 2.0, 57.0, 28.0]},
+  iconeu:  {api:"icon_eu", meta:"dwd_icon_eu", name:"ICON-EU", desc:"ICON-EU 7 km (DWD)", col:"#d98a1f", dom:[29.5, -23.5, 70.5, 62.5]},
+  ecmwf:   {api:"ecmwf_ifs", meta:"ecmwf_ifs", name:"ECMWF", desc:"ECMWF IFS 9 km", col:"#b5523b", dom:[-90, -180, 90, 180]}
 };
-const WKEYS = ["aladin", "icond2"], KT = 1.943844, RAD = Math.PI / 180, WH = 48;
+const WKEYS = Object.keys(WM), KT = 1.943844, RAD = Math.PI / 180, WH = 48;
 // One fixed scale (m/s) for wind and gusts.
 const WSCALE = [[0,[176,196,214]],[2,[112,172,214]],[4,[72,180,152]],[6,[150,204,72]],[8,[238,208,62]],[10,[244,160,56]],[12,[230,102,46]],[15,[204,48,46]],[20,[160,36,124]],[25,[96,32,138]]];
 function wColor(s){
@@ -1875,7 +1884,7 @@ function wColor(s){
   return c0.map((v, j) => Math.round(v + (c1[j] - v) * k));
 }
 const reduceMotion = !!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
-const wind = { on:false, unit:store.get("pocasi.wunit", "ms"), gust:store.get("pocasi.wgust", false), model:store.get("pocasi.wmodel", "aladin"),
+const wind = { on:false, unit:store.get("pocasi.wunit", "ms"), gust:store.get("pocasi.wgust", false), model:WM[store.get("pocasi.wmodel", "aladin")] ? store.get("pocasi.wmodel", "aladin") : "aladin",
   anim:store.get("pocasi.wanim", !reduceMotion), showSt:store.get("pocasi.wstations", false), pt:store.get("pocasi.wpt", null), idx:0, h0:0, pd:null, grids:{}, meta:{},
   cache:new Map(), timer:0, pseq:0, gseq:0, sseq:0, gbusy:false, pbusy:false, stm:new Map() };
 const wAxis = i => wind.h0 + i * 3600;
@@ -1911,11 +1920,9 @@ function wSeries(j, k, multi){
   return {t, s, d, g, map, any: s.some(has)};
 }
 const wAt = (ser, f, T) => { if(!ser) return null; const i = ser.map.get(T); return i === undefined ? null : ser[f][i]; };
-// Model areas (lat/lon boxes from Open-Meteo metadata). Asking outside fails the whole request.
-const WDOM = {aladin:[48.5, 12.0, 51.09, 18.99], icond2:[43.2, -3.9, 58.0, 20.3]};
-const wIn = (k, lat, lon) => { const b = WDOM[k]; return lat >= b[0] && lat <= b[2] && lon >= b[1] && lon <= b[3]; };
+const wIn = (k, lat, lon) => { const b = WM[k].dom; return lat >= b[0] && lat <= b[2] && lon >= b[1] && lon <= b[3]; };
 async function wFetchPt(lat, lon, extra, ttl, force){
-  const keys = WKEYS.filter(k => wIn(k, lat, lon)), out = {aladin:wSeries(null, "aladin", false), icond2:wSeries(null, "icond2", false)};
+  const keys = WKEYS.filter(k => wIn(k, lat, lon)), out = Object.fromEntries(WKEYS.map(k => [k, wSeries(null, k, false)]));
   if(!keys.length) return out;
   const url = wURL([lat], [lon], keys, extra);
   if(force) wind.cache.delete(url);
@@ -1946,7 +1953,7 @@ async function wGrid(force){
   const m = radar.map; if(!m || !wind.on) return;
   if(m.getZoom() < 6){ wind.gnote = "Přibližte mapu, pole větru se načte."; wDraw(); return; }
   wind.gnote = "";
-  const view = m.getBounds(), k = wind.model, g = wind.grids[k], D = WDOM[k];
+  const view = m.getBounds(), k = wind.model, g = wind.grids[k], D = WM[k].dom;
   const clip = b => { const s0 = Math.max(b.getSouth(), D[0]), n0 = Math.min(b.getNorth(), D[2]), w0 = Math.max(b.getWest(), D[1]), e0 = Math.min(b.getEast(), D[3]);
     return s0 < n0 && w0 < e0 ? L.latLngBounds([s0, w0], [n0, e0]) : null; };
   const need = clip(view);
@@ -2097,7 +2104,8 @@ function wLegend(){
 }
 function wSeg(){
   const set = (id, v) => $(id).querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.v === String(v))));
-  set("wsF", wind.gust ? 1 : 0); set("wsU", wind.unit); set("wsM", wind.model);
+  set("wsF", wind.gust ? 1 : 0); set("wsU", wind.unit);
+  const sel = $("wsel"); if(!sel.options.length) sel.innerHTML = WKEYS.map(k => `<option value="${k}">${esc(WM[k].desc)}</option>`).join(""); sel.value = wind.model;
   $("wanim").setAttribute("aria-pressed", String(wind.anim));
 }
 /* Go / no-go for RS Feva, per hour and model. W = mean wind at 10 m, G = strongest gust of the hour, m/s. */
@@ -2133,7 +2141,7 @@ function wSum(){
   if(V.every(v => v.c === "n")){ el.textContent = "Pro tohle místo nejsou data o větru."; return; }
   const D = i => new Date(wAxis(i) * 1000), today = new Date().toDateString(), tmr = new Date(Date.now() + 864e5).toDateString();
   const isDay = (i, ds) => D(i).toDateString() === ds, light = i => { const h = D(i).getHours(); return h >= 8 && h <= 19; };
-  const hm = i => wHM(wAxis(i)), v0 = V[0], ser = pd.m[wind.model].any ? pd.m[wind.model] : pd.m[wind.model === "aladin" ? "icond2" : "aladin"];
+  const hm = i => wHM(wAxis(i)), v0 = V[0], ser = pd.m[wind.model].any ? pd.m[wind.model] : pd.m[WKEYS.find(k => pd.m[k].any)];
   const W0 = wAt(ser, "s", wAxis(0)), G0 = wAt(ser, "g", wAxis(0));
   let a, b = "";
   if(v0.c === "n") a = "Teď bez dat.";
@@ -2168,7 +2176,7 @@ function wTop(){
   const run = wind.meta[k] ? ", výpočet z " + wDay(wind.meta[k]) + wHM(wind.meta[k]) : "";
   let l1, l2 = WM[k].desc + run + " · " + where;
   if(!wind.pd){ l1 = wind.perr ? esc(wErr(wind.perr)) : "Načítám vítr…"; }
-  else if(!ser.any){ l1 = `${WM[k].name} sem nesahá. Přepněte na ${WM[k === "aladin" ? "icond2" : "aladin"].name}.`; }
+  else if(!ser.any){ l1 = `${WM[k].name} sem nesahá. Vyberte jiný model.`; }
   else {
     const s = wAt(ser, "s", T), d = wAt(ser, "d", T), g = wAt(ser, "g", T);
     l1 = `<b>${wHM(T)}</b> · ` + (has(s) ? `<b>${wFmt(s)}</b> ${wFrom(d, s)}` : `${WM[k].name} tak daleko nepočítá`) + " · " + (has(g) ? `poryvy <b>${wFmt(g)}</b>` : "poryvy chybí");
@@ -2186,7 +2194,8 @@ function wChart(){
   const xw = (W - L0 - R0) / WH, X = i => L0 + (i + .5) * xw, sel = wind.model;
   const v = (k, f, i) => wAt(pd.m[k], f, wAxis(i));
   let mx = wind.unit === "kt" ? 10 / KT : 5;
-  for(let i = 0; i < WH; i++) WKEYS.forEach(k => { [v(k, "s", i), k === sel ? v(k, "g", i) : null].forEach(x => { if(has(x)) mx = Math.max(mx, x); }); });
+  const ks = WKEYS.filter(k => pd.m[k].any);
+  for(let i = 0; i < WH; i++) ks.forEach(k => { [v(k, "s", i), k === sel ? v(k, "g", i) : null].forEach(x => { if(has(x)) mx = Math.max(mx, x); }); });
   const top = wU(mx), step = top <= 10 ? 2 : top <= 25 ? 5 : 10, ymax = Math.ceil(top / step) * step;
   const Y = ms => T0 + PH - wU(ms) / ymax * PH;
   let o = "";
@@ -2203,11 +2212,11 @@ function wChart(){
     if(hr % 6 === 0) o += `<text x="${X(i).toFixed(1)}" y="${XL}" text-anchor="middle" fill="var(--muted)">${hr}</text>`;
   }
   // Mean wind lines, each ending where its model ends.
-  WKEYS.forEach(k => {
+  [...ks.filter(k => k !== sel), sel].forEach(k => {
     let d = "", pen = false;
     for(let i = 0; i < WH; i++){ const s = v(k, "s", i); if(!has(s)){ pen = false; continue; } d += (pen ? "L" : "M") + X(i).toFixed(1) + " " + Y(s).toFixed(1); pen = true; }
     const main = k === sel;
-    if(d) o += `<path d="${d}" fill="none" stroke="${k === "aladin" ? "var(--ink)" : "var(--accent)"}" stroke-width="${main ? 2.4 : 1.6}"${k === "icond2" ? ' stroke-dasharray="5 3"' : ""} stroke-linejoin="round"/>`;
+    if(d) o += `<path d="${d}" fill="none" stroke="${WM[k].col}" stroke-width="${main ? 2.6 : 1.4}"${main ? "" : ' opacity=".75"'} stroke-linejoin="round"/>`;
   });
   // Direction of the chosen model every 3 hours, arrows downwind.
   for(let i = 0; i < WH; i += 3){ const s = v(sel, "s", i), d = v(sel, "d", i); if(!has(s)) continue;
@@ -2219,15 +2228,15 @@ function wChart(){
   const cx = X(wind.idx).toFixed(1);
   o += `<line x1="${cx}" x2="${cx}" y1="${T0}" y2="${SY + 8}" stroke="var(--accent)" stroke-width="1.5"/>`;
   const sv = v(sel, "s", wind.idx); if(has(sv)) o += `<circle cx="${cx}" cy="${Y(sv).toFixed(1)}" r="3.5" fill="var(--card)" stroke="var(--ink)" stroke-width="2"/>`;
-  const other = sel === "aladin" ? "icond2" : "aladin";
   const end = k => { let n = -1; for(let i = 0; i < WH; i++) if(has(v(k, "s", i))) n = i; return n; };
-  const eS = end(sel), eO = end(other), note = [];
-  if(pd.m[other].any && eO >= 0 && eO < WH - 1) note.push(`${WM[other].name} končí ${wDay(wAxis(eO))}${wHM(wAxis(eO))}.`);
+  const eS = end(sel), note = [], out = WKEYS.filter(k => !pd.m[k].any).map(k => WM[k].name);
   if(pd.m[sel].any && eS >= 0 && eS < WH - 1) note.push(`${WM[sel].name} končí ${wDay(wAxis(eS))}${wHM(wAxis(eS))}.`);
-  if(!pd.m[other].any) note.push(`${WM[other].name} sem nesahá.`);
-  el.innerHTML = `<div class="w-key"><span><i${sel === "icond2" ? ' class="d"' : ""}></i>${WM[sel].name} vítr</span>${pd.m[other].any ? `<span><i${other === "icond2" ? ' class="d"' : ""}></i>${WM[other].name} vítr</span>` : ""}<span><i class="b"></i>${WM[sel].name} poryvy</span><span>${wUnit()}</span></div>
-    <svg viewBox="0 0 ${W} ${H}" height="${H}" role="img" aria-label="Graf větru na 48 hodin">${o}</svg>` + `<div class="w-key"><span><i class="s" style="background:${FCOL.g}"></i>pojede se</span><span><i class="s" style="background:${FCOL.y}"></i>nejisté</span><span><i class="s" style="background:${FCOL.r}"></i>spíš ne</span><span>· pás pro RS Feva</span></div>` +
+  if(out.length) note.push(`Sem nesahá: ${out.join(", ")}.`);
+  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" height="${H}" role="img" aria-label="Graf větru na 48 hodin">${o}</svg>
+    <div class="w-key">${ks.map(k => `<button type="button" data-v="${k}"${k === sel ? ' class="on"' : ""}><i style="border-top-color:${WM[k].col}"></i>${WM[k].name}</button>`).join("")}<span><i class="b"></i>poryvy ${WM[sel].name}</span><span>${wUnit()}</span></div>
+    <div class="w-key"><span><i class="s" style="background:${FCOL.g}"></i>pojede se</span><span><i class="s" style="background:${FCOL.y}"></i>nejisté</span><span><i class="s" style="background:${FCOL.r}"></i>spíš ne</span><span>· pás pro RS Feva podle ALADIN a ICON-D2</span></div>` +
     (note.length ? `<div class="w-key">${esc(note.join(" "))}</div>` : "");
+  el.querySelectorAll(".w-key button").forEach(b => b.addEventListener("click", () => wModel(b.dataset.v)));
   el.querySelector("svg").addEventListener("click", e => {
     const r = e.currentTarget.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * W;
     wSet(Math.max(0, Math.min(WH - 1, Math.floor((x - L0) / xw))));
@@ -2236,19 +2245,18 @@ function wChart(){
 function wCmp(){
   const pd = wind.pd;
   if(!pd){ $("wcmp").innerHTML = ""; $("wcmpsum").textContent = ""; return; }
-  const a = pd.m.aladin, b = pd.m.icond2;
+  const ks = WKEYS.filter(k => pd.m[k].any);
   let rows = "", sum = 0, n = 0, big = null;
   for(let i = 0; i < WH; i++){
-    const T = wAxis(i), sa = wAt(a, "s", T), sb = wAt(b, "s", T);
-    if(has(sa) && has(sb)){ const df = Math.abs(sa - sb); sum += df; n++; if(!big || df > big.df) big = {df, T}; }
+    const T = wAxis(i), vs = ks.map(k => wAt(pd.m[k], "s", T)).filter(has);
+    if(vs.length >= 2){ const df = Math.max(...vs) - Math.min(...vs); sum += df; n++; if(!big || df > big.df) big = {df, T}; }
     if(i % 3) continue;
-    const cell = ser => { const s = wAt(ser, "s", T), g = wAt(ser, "g", T), d = wAt(ser, "d", T);
-      return has(s) ? `<td>${has(d) && s >= 1 ? wArrow(d) + " " : ""}${wNum(s)}</td><td>${wNum(g)}</td>` : `<td>–</td><td>–</td>`; };
-    rows += `<tr><td>${wDay(T)}${wHM(T)}</td>${cell(a)}${cell(b)}</tr>`;
+    rows += `<tr><td>${wDay(T)}${wHM(T)}</td>` + ks.map(k => { const ser = pd.m[k], s = wAt(ser, "s", T), g = wAt(ser, "g", T), d = wAt(ser, "d", T);
+      return `<td>${has(s) ? (has(d) && s >= 1 ? wArrow(d) + " " : "") + wNum(s) + (has(g) ? `<span class="g">/${wNum(g)}</span>` : "") : "–"}</td>`; }).join("") + "</tr>";
   }
-  $("wcmpsum").textContent = n ? "· rozdíl v průměru " + fmt1(wU(sum / n)) + " " + wUnit() : "";
-  $("wcmp").innerHTML = `<table class="w-tb"><thead><tr><th>Čas</th><th>ALADIN</th><th>poryvy</th><th>ICON-D2</th><th>poryvy</th></tr></thead><tbody>${rows}</tbody></table>
-    <div class="rowlab">Rychlost v ${wUnit()}, šipka ukazuje, kam vítr vane.${big && big.df >= 2 ? ` Nejvíc se modely rozcházejí ${wDay(big.T)}${wHM(big.T)}, o ${wFmt(big.df)}.` : ""} Když se modely shodují, je předpověď jistější.</div>`;
+  $("wcmpsum").textContent = n ? "· rozptyl v průměru " + fmt1(wU(sum / n)) + " " + wUnit() : "";
+  $("wcmp").innerHTML = `<table class="w-tb"><thead><tr><th>Čas</th>${ks.map(k => `<th>${WM[k].name}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table>
+    <div class="rowlab">Vítr/poryvy v ${wUnit()}, šipka ukazuje, kam vítr vane. Rozptyl je rozdíl mezi nejslabším a nejsilnějším modelem.${big && big.df >= 2 ? ` Nejvíc se modely rozcházejí ${wDay(big.T)}${wHM(big.T)}, o ${wFmt(big.df)}.` : ""} Když se modely shodují, je předpověď jistější.</div>`;
 }
 /* ČHMÚ wind measurements: hourly history from the station file, model at the station for comparison. */
 async function wStModel(x){
@@ -2257,13 +2265,14 @@ async function wStModel(x){
 function wHist(x, mm, one){
   const wh = (x.wh || []).slice(-5);
   if(!wh.length) return "";
+  const cols = one ? [wind.model] : [...new Set(["aladin", "icond2", wind.model])];
   const rows = wh.map(r => {
     const T = Date.parse(r.t) / 1000, inc = r.n < 6;
-    const md = k => mm && mm[k].any && (!one || k === wind.model) ? `<td>${wNum(wAt(mm[k], "s", T))}</td>` : "";
-    return `<tr><td${inc ? ' class="inc"' : ""}>${wHM(T)}${inc ? "*" : ""}</td><td>${wNum(r.f)}</td><td>${wNum(r.g)}</td><td>${has(r.d) && r.f >= .5 ? wArrow(r.d) : ""}</td>${md("aladin")}${md("icond2")}</tr>`;
+    const md = k => mm && mm[k] && mm[k].any && cols.includes(k) ? `<td>${wNum(wAt(mm[k], "s", T))}</td>` : "";
+    return `<tr><td${inc ? ' class="inc"' : ""}>${wHM(T)}${inc ? "*" : ""}</td><td>${wNum(r.f)}</td><td>${wNum(r.g)}</td><td>${has(r.d) && r.f >= .5 ? wArrow(r.d) : ""}</td>${cols.map(md).join("")}</tr>`;
   }).join("");
-  const mh = k => mm && mm[k].any && (!one || k === wind.model) ? `<th>${k === "aladin" ? "ALADIN" : "ICON"}</th>` : "";
-  return `<table class="w-tb"><thead><tr><th>${one ? "Hod." : "Hodina"}</th><th>prům.</th><th>náraz</th><th></th>${mh("aladin")}${mh("icond2")}</tr></thead><tbody>${rows}</tbody></table>` +
+  const mh = k => mm && mm[k] && mm[k].any ? `<th>${WM[k].name}</th>` : "";
+  return `<table class="w-tb"><thead><tr><th>${one ? "Hod." : "Hodina"}</th><th>prům.</th><th>náraz</th><th></th>${cols.map(mh).join("")}</tr></thead><tbody>${rows}</tbody></table>` +
     (wh.some(r => r.n < 6) ? `<div class="muted">* neúplná hodina, chybí některá měření</div>` : "") +
     (mm ? "" : `<div class="muted">Model u stanice se nenačetl.</div>`);
 }
@@ -2357,7 +2366,8 @@ $("wplay").addEventListener("click", wPlay);
 $("wslider").addEventListener("input", e => { wStop(); wSet(+e.target.value); });
 $("wsF").addEventListener("click", e => { const b = e.target.closest("button"); if(!b) return; wind.gust = b.dataset.v === "1"; store.set("pocasi.wgust", wind.gust); wSeg(); wLegend(); wDraw(); });
 $("wsU").addEventListener("click", e => { const b = e.target.closest("button"); if(!b) return; wind.unit = b.dataset.v; store.set("pocasi.wunit", wind.unit); wSeg(); wLegend(); wRender(); stationsDraw(); });
-$("wsM").addEventListener("click", e => { const b = e.target.closest("button"); if(!b) return; wind.model = b.dataset.v; store.set("pocasi.wmodel", wind.model); wSeg(); wRender(); wGrid(); wDraw(); });
+function wModel(k){ if(!WM[k] || k === wind.model) return; wind.model = k; store.set("pocasi.wmodel", k); wSeg(); wRender(); wGrid(); wDraw(); stationsDraw(); }
+$("wsel").addEventListener("change", e => wModel(e.target.value));
 $("wanim").addEventListener("click", () => { wind.anim = !wind.anim; store.set("pocasi.wanim", wind.anim); wSeg(); partStart(); });
 window.addEventListener("resize", () => { if(wind.on){ clearTimeout(wind.rt); wind.rt = setTimeout(wChart, 200); } });
 function radarInit(){
