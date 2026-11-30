@@ -86,6 +86,7 @@ body.boat main>.loc{display:flex!important}
 .fact.rain b{color:var(--rain)}
 .outlook{grid-column:1/-1;margin-top:8px;padding-top:12px;border-top:1px solid var(--line);font-size:1.05rem}
 .outlook .hz{color:var(--danger);font-weight:600}
+.outlook .nc{color:var(--rain);font-weight:700}
 
 /* Models */
 .models{display:flex;align-items:center;gap:10px}
@@ -694,6 +695,9 @@ async function load(){
   fetchEns(p).then(e => { if(token === state.token){ state.ens = e; render(); } })
     .catch(e => { if(token === state.token){ state.ens = {error: e.message || "Chyba"}; render(); } });
   for(const m of MODELS) if(!m.metno) jobs[m.id] = fetchOM(m.id, p);
+  state.uv = null;
+  getJSON(`https://api.open-meteo.com/v1/forecast?latitude=${p.lat}&longitude=${p.lon}&hourly=uv_index&forecast_days=3&timezone=auto`)
+    .then(j => { if(token !== state.token || !j.hourly) return; state.uv = new Map(j.hourly.time.map((t, i) => [t, j.hourly.uv_index[i]])); render(); }).catch(() => {});
   const offsetP = jobs.best_match.then(d => d.offset).catch(() => -new Date().getTimezoneOffset() * 60);
   for(const m of MODELS) if(m.metno) jobs[m.id] = fetchMetno(p, offsetP);
   await Promise.all(MODELS.map(m => jobs[m.id]
@@ -861,6 +865,12 @@ function hazards(d){
   if(pc){ const fall = pc.dp < 0, v = Math.round(Math.abs(pc.dp));
     out.push({t:`Tlak ${pc.w === 3 ? "rychle " : "výrazně "}${fall ? "klesne" : "stoupne"} ${pc.i === 0 ? "hned teď" : phr(R[pc.i]) + " od " + R[pc.i].hr + ":00"}, o ${v} hPa za ${pc.w} h.`,
       warn: Math.abs(pc.dp) >= (pc.w === 3 ? 5 : 10)}); }
+  // Strong sun: UV index 6 and more (high), 8 and more (very high).
+  if(state.uv){
+    const uv = r => state.uv.get(r.time), hi = r => has(uv(r)) && uv(r) >= 6, u = first(hi);
+    if(u){ const mx = Math.max(...R.slice(u.i, u.j).map(uv)), v = Math.round(mx);
+      out.push({t:`${v >= 8 ? "Velmi silné" : "Silné"} UV ${u.i === 0 ? "teď" : phr(R[u.i])} ${u.i === 0 ? "do " + R[Math.min(u.j, R.length - 1)].hr : R[u.i].hr + "–" + R[Math.min(u.j, R.length - 1)].hr} h, index až ${v}. Snadno se spálíte, chraňte se.`, warn:v >= 8}); }
+  }
   // Heat over 30 °C.
   const hot = r => has(r.t) && r.t >= 30, ht = first(hot);
   if(ht){ const mx = Math.max(...R.slice(ht.i, ht.j).map(r => r.t));
@@ -1218,7 +1228,7 @@ function renderNow(){
        ${fact("Vítr", has(w) ? Math.round(w) + " m/s" : "–", has(g) ? "nárazy " + Math.round(g) : "", "var(--wind)", has(w) ? Math.max(w / 14, has(g) ? g / 24 : 0) : 0)}
        ${fact("Vlhkost", has(rh) ? Math.round(rh) + " %" : "–", "", "var(--hum)", has(rh) ? Math.max(0, (rh - 40) / 60) * .7 : 0)}
      </div>
-     <div class="outlook">${esc(outlook(d.rows))}${hazardsHTML(d)}${headsUp(d)}</div>${alertsHTML()}`;
+     <div class="outlook">${nowcastText() ? `<b class="nc">${esc(nowcastText())}</b> ` : ""}${esc(outlook(d.rows))}${hazardsHTML(d)}${headsUp(d)}</div>${alertsHTML()}`;
 }
 
 function renderModels(){
@@ -1386,7 +1396,7 @@ function setPlace(p){
   state.model = defaultModel(p); state.manual = false;
   const rec = [p, ...store.get("pocasi.recent", []).filter(r => r.name !== p.name || r.sub !== p.sub)].slice(0, 5);
   store.set("pocasi.recent", rec);
-  state.resetScroll = true; notice(""); load(); radarCenter(); stationsDraw(); ensureRegion();
+  state.resetScroll = true; notice(""); load(); radarCenter(); stationsDraw(); ensureRegion(); nowcastPoint(radar.seq);
   if(wind.on){ wind.pt = {lat:p.lat, lon:p.lon, tap:true}; store.set("pocasi.wpt", wind.pt); radar.map.setView([p.lat, p.lon], 11); wPtMarker(); wPoint(); }
 }
 function selectModel(id){
@@ -1734,6 +1744,52 @@ function radarCenter(){
   radar.ok = ok; radarNote();
 }
 const DIR8 = ["sever","severovýchod","východ","jihovýchod","jih","jihozápad","západ","severozápad"];
+/* Rain in the next 90 minutes at the chosen place: the latest RainViewer frame moved with the radar motion,
+   read in a 4 km box around the point where the rain comes from. */
+async function nowcastPoint(seq){
+  const p = state.place || DEFAULT_PLACE;
+  if(!radar.rvLatest || !radar.ok) return;
+  const z = 7, W = 256 * 2 ** z, R0 = Math.PI * R_EARTH, sc = W / (2 * R0);
+  const gx = (mx(p.lon) + R0) * sc, gy = (R0 - my(p.lat)) * sc, tx = Math.floor(gx / 256), ty = Math.floor(gy / 256);
+  const c = document.createElement("canvas"); c.width = c.height = 768; const g = c.getContext("2d");
+  try{
+    await Promise.all([-1, 0, 1].flatMap(dy => [-1, 0, 1].map(async dx => {
+      const r = await fetch(radar.rvLatest.replace("{z}", z).replace("{x}", tx + dx).replace("{y}", ty + dy));
+      if(r.ok) g.drawImage(await createImageBitmap(await r.blob()), (dx + 1) * 256, (dy + 1) * 256);
+    })));
+  }catch(e){ return; }
+  if(seq !== radar.seq) return;
+  const a = g.getImageData(0, 0, 768, 768).data, x0 = gx - (tx - 1) * 256, y0 = gy - (ty - 1) * 256;
+  const wetAt = t => {
+    const D = disp(radar.rvLatestT, t), x = x0 - D.dx * sc, y = y0 + D.dy * sc; let k = 0;
+    for(let yy = -2; yy <= 2; yy++) for(let xx = -2; xx <= 2; xx++){
+      const X = Math.round(x + xx), Y = Math.round(y + yy);
+      if(X < 0 || Y < 0 || X >= 768 || Y >= 768) return null;
+      if(a[(Y * 768 + X) * 4 + 3] > 0) k++;
+    }
+    return k >= 5;
+  };
+  const now = Date.now(), steps = [];
+  for(let m = 0; m <= 90; m += 5) steps.push({m, wet:wetAt(now + m * 60e3)});
+  radar.nc = {place:p, steps, t:now};
+  renderNow();
+}
+function nowcastText(){
+  const nc = radar.nc, p = state.place || DEFAULT_PLACE;
+  if(!nc || nc.place.lat !== p.lat || nc.place.lon !== p.lon || Date.now() - nc.t > 20 * 60e3) return "";
+  const st = []; for(const x of nc.steps){ if(x.wet === null) break; st.push(x); }
+  if(st.length < 4) return "";
+  const d = state.data[state.model], t0 = d && d.rows && d.rows[0] ? d.rows[0].t : null;
+  const kind = !has(t0) || t0 > 2 ? 0 : t0 <= 0 ? 1 : 2;
+  const mins = m => m <= 5 ? "pár minut" : m + " minut";
+  if(st[0].wet){
+    const dry = st.findIndex((x, i) => i > 0 && !x.wet && (!st[i + 1] || !st[i + 1].wet));
+    const now = ["Prší", "Sněží", "Prší nebo sněží"][kind];
+    return dry < 0 ? `${now} a podle radaru hned tak nepřestane.` : `${now}, podle radaru přestane asi za ${mins(st[dry].m)}.`;
+  }
+  const w = st.find(x => x.wet);
+  return w ? `Podle radaru začne ${["pršet", "sněžit", "pršet nebo sněžit"][kind]} asi za ${mins(w.m)}.` : "";
+}
 function radarNote(){
   const fut = radar.frames.filter(f => f.future), h = fut.length ? Math.round((fut[fut.length - 1].t - radar.now) / 3600e3) : 0;
   let mv = "";
@@ -1915,6 +1971,8 @@ async function radarLoad(){
     }
     setA();
   };
+  Promise.all([radar.rvP, new Promise(ok => { const w = () => radar.flowDone || seq !== radar.seq ? ok() : setTimeout(w, 300); w(); })])
+    .then(() => { if(seq === radar.seq) nowcastPoint(seq); });
   const flowP = computeFlow().then(F => {
     if(seq !== radar.seq) return;
     radar.flowDone = true;
