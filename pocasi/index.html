@@ -8,10 +8,16 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="theme-color" content="#e9eef3">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Ccircle%20cx%3D%2216.5%22%20cy%3D%228%22%20r%3D%224.2%22%20fill%3D%22%23f2b31b%22/%3E%3Cpath%20d%3D%22M7%2020h10.2a4.3%204.3%200%200%200%20.7-8.55A6.3%206.3%200%200%200%205.9%2012.6%203.8%203.8%200%200%200%207%2020z%22%20fill%3D%22%23fff%22%20stroke%3D%22%233d6f9e%22%20stroke-width%3D%221.8%22%20stroke-linejoin%3D%22round%22/%3E%3C/svg%3E">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
-<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<script>
+// Low bandwidth mode: no web fonts, no map library, no radar, one forecast model. ?lite=1 / ?lite=0 also switches it.
+var LITE = (function(){ try{ var q = new URLSearchParams(location.search).get("lite");
+  if(q !== null) localStorage.setItem("pocasi.lite", q === "0" ? "false" : "true");
+  return localStorage.getItem("pocasi.lite") === "true"; }catch(e){ return false; } })();
+if(LITE) document.documentElement.className += " lite";
+else document.write('<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>' +
+  '<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">' +
+  '<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">');
+</script>
 <style>
 /* Layout: one column, max 720px. Summary first, then a 48h strip that scrolls sideways, then model comparison. */
 :root{
@@ -199,6 +205,10 @@ body.boat main>.loc{display:flex!important}
 .wv .wt{font-size:.9rem;color:var(--muted)}
 .wv p{margin:6px 0 0;font-size:.95rem;white-space:pre-line}
 
+/* Low bandwidth mode */
+.litebar{display:flex;justify-content:flex-end;margin:-6px 2px 4px}
+.litebar button{border:0;background:none;color:var(--muted);font:inherit;font-size:.82rem;padding:2px 4px;text-decoration:underline;text-underline-offset:3px}
+.lite .radar,.lite #relbox,.lite #cmpbox,.lite #boat{display:none!important}
 /* Wind mode */
 .radar:not(.wmode) .wonly,.radar.wmode .ronly{display:none!important}
 .w-top,.w-tg,.w-leg,.w-st,.w-chart .w-key{zoom:.8}
@@ -402,6 +412,7 @@ footer a{color:var(--accent)}
 </svg>
 
 <main>
+  <div class="litebar"><button type="button" id="litebtn"></button></div>
   <form class="loc" id="locform" autocomplete="off">
     <input id="q" type="search" placeholder="Město, ulice nebo třeba Praha 6" aria-label="Hledat místo" enterkeyhint="search">
     <button type="button" id="geo" aria-label="Použít moji polohu"><svg class="ico" style="stroke:var(--accent)"><use href="#i-pin"/></svg><span>Moje poloha</span></button>
@@ -498,7 +509,7 @@ footer a{color:var(--accent)}
     <span>Data: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> (DWD, ČHMÚ, ECMWF, NOAA, Météo-France, Met Office) a <a href="https://www.yr.no/" target="_blank" rel="noopener">MET Norway</a>. Radar a stanice: <a href="https://opendata.chmi.cz/" target="_blank" rel="noopener">ČHMÚ</a>, výstrahy <a href="https://vystrahy-cr.chmi.cz/" target="_blank" rel="noopener">ČHMÚ</a>, čidla <a href="https://sensor.community/" target="_blank" rel="noopener">Sensor.Community</a>, mapa © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>. Hledání: <a href="https://photon.komoot.io/" target="_blank" rel="noopener">Photon</a>, © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a></span></footer>
 </main>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>if(!LITE) document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"><\/script>');</script>
 <script>
 "use strict";
 const MODELS = [
@@ -686,21 +697,25 @@ async function fetchEns(p){
 }
 const quant = (a, q) => { if(!a.length) return null; const b = [...a].sort((x, y) => x - y), i = (b.length - 1) * q, lo = Math.floor(i); return b[lo] + (b[Math.ceil(i)] - b[lo]) * (i - lo); };
 
+$("litebtn").textContent = LITE ? "Úsporný režim: bez radaru a srovnání modelů · zapnout vše" : "Pomalý internet? Úsporný režim";
+$("litebtn").addEventListener("click", () => { store.set("pocasi.lite", !LITE); location.replace(location.pathname); });
 async function load(){
   const p = state.place || DEFAULT_PLACE;
   const token = ++state.token;
   state.data = {}; state.loading = true; render();
   const jobs = {};
   state.ens = null;
-  fetchEns(p).then(e => { if(token === state.token){ state.ens = e; render(); } })
+  if(!LITE) fetchEns(p).then(e => { if(token === state.token){ state.ens = e; render(); } })
     .catch(e => { if(token === state.token){ state.ens = {error: e.message || "Chyba"}; render(); } });
-  for(const m of MODELS) if(!m.metno) jobs[m.id] = fetchOM(m.id, p);
+  // In low bandwidth mode only the chosen model and the mix (for days beyond short models).
+  const USE = LITE ? MODELS.filter(m => m.id === state.model || m.id === "best_match") : MODELS;
+  for(const m of USE) if(!m.metno) jobs[m.id] = fetchOM(m.id, p);
   state.uv = null;
   getJSON(`https://api.open-meteo.com/v1/forecast?latitude=${p.lat}&longitude=${p.lon}&hourly=uv_index&forecast_days=3&timezone=auto`)
     .then(j => { if(token !== state.token || !j.hourly) return; state.uv = new Map(j.hourly.time.map((t, i) => [t, j.hourly.uv_index[i]])); render(); }).catch(() => {});
   const offsetP = jobs.best_match.then(d => d.offset).catch(() => -new Date().getTimezoneOffset() * 60);
-  for(const m of MODELS) if(m.metno) jobs[m.id] = fetchMetno(p, offsetP);
-  await Promise.all(MODELS.map(m => jobs[m.id]
+  for(const m of USE) if(m.metno) jobs[m.id] = fetchMetno(p, offsetP);
+  await Promise.all(USE.map(m => jobs[m.id]
     .then(d => { if(token === state.token){ state.data[m.id] = d; render(); } })
     .catch(e => { if(token === state.token){ state.data[m.id] = {error: e.message || "Chyba"}; render(); } })));
   if(token !== state.token) return;
@@ -918,6 +933,7 @@ function km(a, b, c, d){
   return 12742 * Math.asin(Math.sqrt(x));
 }
 async function loadStations(){
+  if(LITE) return;
   try{
     const j = await getJSON(STATIONS_URL + "?v=" + Math.floor(Date.now() / 300e3));
     const all = (j.stations || []).filter(x => has(x.T) || has(x.Fprum) || has(x.F));
@@ -1145,6 +1161,10 @@ async function loadOrp(){
   if(state.orp) return;
   state.orp = {loading:true};
   try{
+    try{
+      const j = await getJSON("orp.json"), polys = j.map(([id, f]) => { const pts = []; for(let k = 0; k + 1 < f.length; k += 2) pts.push([f[k], f[k + 1]]); return {id, pts}; });
+      if(polys.length){ state.orp = {polys}; renderNow(); return; }
+    }catch(e){}
     const r = await fetch(ORP_MAP); if(!r.ok) throw new Error("HTTP " + r.status);
     const doc = new DOMParser().parseFromString(await r.text(), "image/svg+xml"), polys = [];
     doc.querySelectorAll("g.ORP").forEach(g => g.querySelectorAll("path").forEach(pth => {
@@ -1402,6 +1422,7 @@ function setPlace(p){
 function selectModel(id){
   const d = state.data[id]; if(d && d.error) return;
   state.model = id; state.manual = true; render();
+  if(LITE && !state.data[id]) load();
 }
 
 /* Location search */
