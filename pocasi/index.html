@@ -457,7 +457,7 @@ footer a{color:var(--accent)}
     <div class="rowlab">Poryvy jsou nejsilnější náraz za předchozí hodinu. I při zobrazení poryvů ukazují šipky směr průměrného větru. Kde model poryvy nedává, zůstane mapa prázdná.</div>
     <div class="rowlab">Modely: ALADIN (ČHMÚ, 1 km, jen Česko a kousek okolí, po 6 h). ICON-D2 (DWD, 2,2 km, po 3 h, asi 48 h dopředu). HARMONIE (dánský DMI, 2 km, po 3 h). Vybraný model kreslí mapu a tlustou čáru v grafu, ostatní jsou tenké. Klepnutím na název pod grafem model vyberete. Čára modelu končí tam, kde končí jeho předpověď.</div>
     <div class="rowlab">Model počítá vítr 10 m nad zemí a průměr za krátkou chvíli. U břehu, za lesem nebo v údolí bývá vítr slabší a nárazovitější. Malé nádrže model jako vodu nevidí.</div>
-    <div class="rowlab">Stanice ČHMÚ zapnete teploměrem v mapě. Ukazujeme je jen u aktuální hodiny. Číslo je průměr za 10 minut, nárazy jsou maximum. Vybledlý štítek znamená starší měření. Výšku čidla najdete v detailu.</div>
+    <div class="rowlab">Stanice ČHMÚ zapnete teploměrem v mapě. Ukazujeme je jen u aktuální hodiny. Číslo je průměr za 10 minut, nárazy jsou maximum. Měření starší než hodina neukazujeme. Výšku čidla najdete v detailu.</div>
     <div class="rowlab">Barevný pás pod grafem a tečka u textu hodnotí, jestli se pojede na lodi RS Feva. Bere průměrný vítr W v 10 m a nejsilnější poryv G v dané hodině. Červená: W pod 2 m/s, nebo W od 13 m/s či poryvy od 16 m/s. Žlutá: W pod 3 m/s, nebo W nad 8 m/s či poryvy od 12 m/s. Jinak zelená. Samotné poryvy zelenou nezapnou.</div>
     <div class="rowlab">Každý model hodnotíme zvlášť. Když se liší, je pás žlutý a u textu jsou oba odhady. Šedá znamená bez dat. Zelená od 3 m/s má rezervu: model počítá vítr ve 10 m a po hladině se vítr liší. Například Cena Šumavy 2022 na Lipně měla minimum pro start 2,5 m/s na úrovni paluby. O startu vždy rozhoduje závodní komise.</div>
     <div class="rowlab">Lodní režim skryje zbytek předpovědi. Ikona mráčku vedle Moje poloha ho vypne. Hledání místa v lodním režimu přesune bod na mapě.</div>
@@ -469,7 +469,7 @@ footer a{color:var(--accent)}
     <div class="rkey"><span><i style="background:var(--line)"></i>naměřeno</span><span id="rkey"><i style="background:var(--fc1)"></i>předpověď 1 h</span><span id="rkey2"><i style="background:var(--fc2)"></i>odhad 2 a 3 h</span></div>
     <div class="rleg"><span>slabé</span><i></i><span>silné srážky</span></div>
     <div class="rkey" id="stkey" hidden><span><span class="stm lg" style="background:rgb(139,209,106);color:#111">7°</span>stanice ČHMÚ</span><span id="stkey2"><span class="stm sc lg" style="background:rgb(139,209,106);color:#111">7°</span>občanská čidla</span><span id="stnote"></span></div>
-    <div class="rowlab">Štítek stanice ČHMÚ je vybledlý, když je měření starší než 2 hodiny, a zmizí po 6 hodinách nebo když se teplota výrazně liší od okolních stanic. Občanská čidla se ukazují jen do 30 minut od měření a jen pokud se od stanic ČHMÚ v okolí liší nejvýš o 3 °C, jinak je skryjeme (bývají ohřátá sluncem nebo domem). Stáří měření ukáže klepnutí na štítek.</div>
+    <div class="rowlab">Stanice ČHMÚ ukazujeme, jen když je měření mladší než hodina a teplota se výrazně neliší od okolních stanic. Občanská čidla se ukazují jen do 30 minut od měření a jen pokud se od stanic ČHMÚ v okolí liší nejvýš o 3 °C, jinak je skryjeme (bývají ohřátá sluncem nebo domem). Stáří měření ukáže klepnutí na štítek.</div>
     <div class="rowlab" id="rnote"></div>
     <div class="rowlab">Zdroje: radar <a href="https://opendata.chmi.cz/" target="_blank" rel="noopener">ČHMÚ</a>, <a href="https://www.dwd.de/" target="_blank" rel="noopener">DWD</a> a <a href="https://www.rainviewer.com/" target="_blank" rel="noopener">RainViewer</a>, stanice ČHMÚ, čidla <a href="https://sensor.community/" target="_blank" rel="noopener">Sensor.Community</a>. Mapa © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">přispěvatelé OpenStreetMap</a>, knihovna <a href="https://leafletjs.com" target="_blank" rel="noopener">Leaflet</a>.</div>
     </details>
@@ -990,6 +990,9 @@ function scCard(x){
 }
 
 // Draw temperature pills: ČHMÚ first, then citizen sensors, skipping any that would overlap.
+// ČHMÚ measurements older than an hour are not shown at all.
+const ST_MAX_AGE = 3600e3;
+const stFresh = x => Date.now() - Date.parse(x.time) <= ST_MAX_AGE;
 function stationsDraw(){
   if(!radar.map || !radar.st || radar.popOpen) return;
   radar.st.clearLayers();
@@ -997,7 +1000,7 @@ function stationsDraw(){
   if(wind.on) return wStations();
   const z = radar.map.getZoom(), p = state.place || DEFAULT_PLACE, b = radar.map.getBounds().pad(.1), taken = [];
   const near = (a, c) => km(p.lat, p.lon, a.lat, a.lon) - km(p.lat, p.lon, c.lat, c.lon);
-  const s = z >= 7 && state.st && state.st.stations ? state.st.stations.filter(x => !x.bad && has(x.T) && b.contains([x.lat, x.lon])).sort(near) : [];
+  const s = z >= 7 && state.st && state.st.stations ? state.st.stations.filter(x => !x.bad && has(x.T) && stFresh(x) && b.contains([x.lat, x.lon])).sort(near) : [];
   const c2 = z >= SC.minZoom ? [...sc.data.values()].filter(x => b.contains([x.lat, x.lon]) && scTrusted(x)).sort(near) : [];
   const put = (x, cls, title, card) => {
     const pt = radar.map.latLngToContainerPoint([x.lat, x.lon]);
@@ -1007,7 +1010,7 @@ function stationsDraw(){
     L.marker([x.lat, x.lon], {icon: L.divIcon({className:"", iconSize:null, html:`<span class="stm${cls}" style="background:${c.bg};color:${c.fg}">${Math.round(x.T)}°</span>`}), title, keyboard:true})
       .bindPopup(card, {className:"stpop", maxWidth:220, autoPanPadding:[10, 10]}).addTo(radar.st);
   };
-  s.forEach(x => put(x, Date.now() - Date.parse(x.time) > 2 * 3600e3 ? " old" : "", x.name + ", " + fmt1(x.T) + " °C", () => stationCard(x)));
+  s.forEach(x => put(x, "", x.name + ", " + fmt1(x.T) + " °C", () => stationCard(x)));
   c2.forEach(x => put(x, " sc", "Čidlo " + x.id + ", " + fmt1(x.T) + " °C", () => scCard(x)));
   $("stkey").hidden = false;
   const old = state.st && state.st.old;
@@ -2362,7 +2365,7 @@ function wStCard(x, mm){
     ${wHist(x, mm, true)}
     <div class="stp-f">ČHMÚ · ${hm}, před ${ago(x.time)}</div></div>`;
 }
-const wStOk = x => has(x.Fprum) || has(x.F);
+const wStOk = x => (has(x.Fprum) || has(x.F)) && stFresh(x);
 function wStations(){
   const m = radar.map;
   if(wind.idx !== 0){ $("stkey").hidden = true; return; }
@@ -2374,7 +2377,7 @@ function wStations(){
     if(taken.some(q => Math.abs(q.x - pt.x) < 40 && Math.abs(q.y - pt.y) < 22)) return;
     taken.push(pt);
     const f = has(x.Fprum) ? x.Fprum : x.F, d = has(x.Dprum) ? x.Dprum : x.D, age = Date.now() - Date.parse(x.time);
-    const cls = age > 2 * 3600e3 ? " older" : age > 80 * 60e3 ? " old" : "";
+    const cls = "";
     const mk = L.marker([x.lat, x.lon], {icon:L.divIcon({className:"", iconSize:null,
       html:`<span class="w-sm${cls}">${has(d) && f >= .5 ? wArrow(d) : ""}${wNum(f)}</span>`}), title:x.name + ", vítr " + wFmt(f), keyboard:true})
       .bindPopup(() => wStCard(x, wind.stm.get(x.id)), {className:"stpop", maxWidth:220, autoPanPadding:[10, 10]}).addTo(radar.st);
@@ -2385,7 +2388,7 @@ function wStations(){
 async function wNear(){
   const el = $("wst"), p = wind.pt || state.place || DEFAULT_PLACE, seq = ++wind.sseq;
   const st = (state.st && state.st.stations || []).filter(wStOk).map(x => ({x, k:km(p.lat, p.lon, x.lat, x.lon)})).sort((a, b) => a.k - b.k)[0];
-  if(!st || st.k > 30){ el.innerHTML = state.st && state.st.stations ? `<div class="muted">Do 30 km od bodu není stanice ČHMÚ s měřením větru.</div>` : ""; return; }
+  if(!st || st.k > 30){ el.innerHTML = state.st && state.st.stations ? `<div class="muted">Do 30 km od bodu není stanice ČHMÚ s měřením větru mladším než hodina.</div>` : ""; return; }
   const x = st.x, f = has(x.Fprum) ? x.Fprum : x.F, d = has(x.Dprum) ? x.Dprum : x.D;
   const head = () => `<h3>Měření: ${esc(x.name)}, ${fmtKm(st.k)}</h3>
     <div>${new Date(x.time).toLocaleTimeString("cs-CZ", {hour:"2-digit", minute:"2-digit"})} (před ${ago(x.time)}): ${wFmt(f)} ${has(f) && f >= .5 && has(d) ? wFrom(d, f) + " · " + wDeg(d) + "°" : wFrom(d, f)}, nárazy ${has(x.Fmax) ? wFmt(x.Fmax) : "chybí"}</div>
@@ -2500,6 +2503,7 @@ function radarInit(){
   new St().addTo(radar.map);
   radarProg(); radarTiles(); radarCenter(); radarLoad();
   wCanvas(); if(store.get("pocasi.wind", false)) wMode(true);
+  setInterval(() => { if(!document.hidden && !radar.popOpen){ stationsDraw(); if(wind.on) wNear(); } }, 5 * 60e3);
   if(window.matchMedia) matchMedia("(prefers-color-scheme: dark)").addEventListener("change", radarTiles);
   new MutationObserver(radarTiles).observe(document.documentElement, {attributes:true, attributeFilter:["data-theme"]});
   getMe(null, true);
