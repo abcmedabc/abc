@@ -196,6 +196,7 @@ body.boat main>.loc{display:flex!important}
 .wv.ora{--wc:#f08a24;--wt:#b05a00}
 .wv.red{--wc:#d6342b;--wt:#b02820}
 .wv.out{--wc:#4f7fc4;--wt:#3a66a6}
+.wv.wo{display:flex;flex-direction:column;gap:2px}
 :root[data-theme="dark"] .wv{--wt:var(--wc)}
 @media (prefers-color-scheme:dark){ :root:not([data-theme="light"]) .wv{--wt:var(--wc)} }
 .wv.part{opacity:.7}
@@ -827,6 +828,15 @@ function outlook(rows){
   return `${what} ${when} od ${rows[i].hr}:00, asi ${j - i} h.${amt}${pct}`;
 }
 
+// "do zítřka odpoledne", "do večera", "do středy ráno": the end of a spell in words.
+function untilWords(r, today){
+  const h = r.hr, day = r.time.slice(0, 10), dp = dayPhrase(day, today);
+  const adv = h < 5 ? "v noci" : h < 9 ? "ráno" : h < 12 ? "dopoledne" : h < 14 ? "kolem poledne" : h < 18 ? "odpoledne" : h < 22 ? "večer" : "v noci";
+  if(dp === "Dnes") return h < 5 ? "do noci" : h < 9 ? "do rána" : h < 12 ? "do dopoledne" : h < 14 ? "do poledne" : h < 18 ? "do odpoledne" : h < 22 ? "do večera" : "do noci";
+  if(dp === "Zítra") return h < 5 ? "do noci" : "do zítřka " + adv;
+  const gen = ["neděle", "pondělí", "úterý", "středy", "čtvrtka", "pátku", "soboty"][new Date(day + "T12:00").getDay()];
+  return "do " + gen + " " + adv;
+}
 /* Frost, fog, hail and ice risks in the next 48 h, as short sentences. */
 const ICE_CODES = [56, 57, 66, 67];
 function hazards(d){
@@ -844,7 +854,7 @@ function hazards(d){
   const fr = r => has(r.t) && r.t < 0;
   if(fr(R[0])){
     const j = span(0, fr), mn = Math.min(...R.slice(0, j).map(r => r.t));
-    out.push({t: j >= R.length ? `Mrzne celých 48 h, až ${deg(mn)}.` : `Mrzne${end(0, j)}, nejvíc ${deg(mn)}.`});
+    out.push({t: j >= R.length ? `Mrzne a mrznout bude ještě přes dva dny, nejvíc ${deg(mn)}.` : `Mrzne a mrznout bude až ${untilWords(R[j], d.today)}, nejvíc ${deg(mn)}.`});
   } else {
     const f = first(fr);
     if(f) out.push({t:`Mrznout začne ${phr(R[f.i])} kolem ${R[f.i].hr}:00, až ${deg(Math.min(...R.slice(f.i, f.j).map(r => r.t)))}.`});
@@ -1123,6 +1133,12 @@ async function loadAlerts(){
       if(!a.phenomenon || a.is_cancellation) continue;
       if(a.t_to && Date.parse(a.t_to) < now) continue;
       const cz = o => (o && o.cz) || "";
+      if(a.phenomenon === "hazardous-phenomena-outlook"){
+        const txt = cz(a.description).replace(/^\s*Předběžné varování\.?\s*/i, "").replace(/\s+/g, " ").trim();
+        if(txt) list.push({cat:g.alternative_phenomenon_category, sev:"Outlook", from:a.t_from, to:a.t_to, name:txt, desc:"", instr:"", outlook:true,
+          areas:(ag.areas || []).map(x => ({id:x.id, name:x.name, whole:x.whole_area, sub:(x.subareas || []).map(y => y.name), subId:(x.subareas || []).map(y => y.id)}))});
+        continue;
+      }
       list.push({ cat:g.alternative_phenomenon_category, sev:a.severity, from:a.t_from, to:a.t_to,
         name: cz(a.parameters && a.parameters.phenomenon_name) || cz(a.headline) || (a.phenomenon === "hazardous-phenomena-outlook" ? "Výhled nebezpečných jevů" : CAT[g.alternative_phenomenon_category] || "Výstraha"),
         desc: cz(a.description), instr: cz(a.instruction),
@@ -1214,6 +1230,7 @@ function alertsHTML(){
   const same = lp && lm && lp.orp === lm.orp;
   const item = a => {
     const [lbl, cls] = SEV[a.sev] || SEV.Minor;
+    if(a.outlook) return `<div class="wv out wo"><span class="wl">Výhled ČHMÚ</span><span>${esc(a.name)}</span></div>`;
     return `<details class="wv ${cls}"><summary><span class="wl">${lbl}</span><b>${esc(a.name)}</b><span class="wt">${esc(whenTxt(a.from, a.to))}</span></summary>${a.desc ? `<p>${esc(a.desc)}</p>` : ""}${a.instr ? `<p class="muted">${esc(a.instr)}</p>` : ""}</details>`;
   };
   const block = (title, loc) => {
