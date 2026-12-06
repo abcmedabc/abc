@@ -169,6 +169,7 @@ body.boat main>.loc{display:flex!important}
 .half.n b{color:var(--muted);font-weight:500}
 .half .pp{font-size:.9rem;font-weight:600;color:var(--rain)}
 .half .pp.low{color:var(--muted);font-weight:500}
+.half .pa{font-size:.9rem;font-weight:700;color:var(--ink);min-height:1.2em;white-space:nowrap}
 .dday.ext .dn::after{content:" · mix";color:var(--muted);font-weight:500;font-size:.85rem}
 .dday .mm{font-size:.85rem;color:var(--muted);min-height:1.2em;margin-top:2px;white-space:nowrap}
 .rowlab{padding:6px 16px 0;font-size:1rem;color:var(--muted)}
@@ -698,6 +699,25 @@ async function fetchEns(p){
 }
 const quant = (a, q) => { if(!a.length) return null; const b = [...a].sort((x, y) => x - y), i = (b.length - 1) * q, lo = Math.floor(i); return b[lo] + (b[Math.ceil(i)] - b[lo]) * (i - lo); };
 
+(function animateIcons(){
+  if(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const NS = "http://www.w3.org/2000/svg", sp = $("sprite"); if(!sp) return;
+  const anim = (el, tag, a) => { const x = document.createElementNS(NS, tag); for(const k in a) x.setAttribute(k, a[k]); x.setAttribute("repeatCount", "indefinite"); el.appendChild(x); };
+  sp.querySelectorAll("symbol").forEach(sym => {
+    sym.querySelectorAll("path.drop").forEach((p, k) => {
+      const b = -(k * .27) + "s";
+      anim(p, "animateTransform", {attributeName:"transform", type:"translate", values:"0.4 -1.6;-0.5 1.8", dur:".8s", begin:b});
+      anim(p, "animate", {attributeName:"opacity", values:"0;1;1;0", keyTimes:"0;.25;.75;1", dur:".8s", begin:b});
+    });
+    [...sym.querySelectorAll("g")].filter(g => g.querySelector(":scope > use.flake")).forEach((g, k) => {
+      const m = /scale\(([\d.]+)/.exec(g.getAttribute("transform") || ""), f = 1 / (m ? +m[1] : 1), b = -(k * .9) + "s";
+      const v = (a, c) => `0 ${(a * f * .5).toFixed(2)};0 ${(c * f * .5).toFixed(2)}`;
+      anim(g, "animateTransform", {attributeName:"transform", type:"translate", values:v(-1.6, 2.2), dur:"2.6s", begin:b, additive:"sum"});
+      anim(g, "animateTransform", {attributeName:"transform", type:"rotate", values:"0;60", dur:"2.6s", begin:b, additive:"sum"});
+      anim(g, "animate", {attributeName:"opacity", values:"0;1;1;0", keyTimes:"0;.2;.8;1", dur:"2.6s", begin:b});
+    });
+  });
+})();
 $("litebtn").textContent = LITE ? "Úsporný režim: bez radaru a srovnání modelů · zapnout vše" : "Pomalý internet? Úsporný režim";
 $("litebtn").addEventListener("click", () => { store.set("pocasi.lite", !LITE); location.replace(location.pathname); });
 async function load(){
@@ -816,16 +836,16 @@ function outlook(rows){
   const wet = r => (has(r.pp) && r.pp >= 50) || (has(r.mm) && r.mm >= 0.3);
   const i = rows.findIndex(wet);
   const maxPP = Math.max(-1, ...rows.filter(r => has(r.pp)).map(r => r.pp));
-  if(i < 0) return maxPP >= 10 ? `Do 48 h sucho. Šance na srážky nejvýš ${Math.round(maxPP)} %.` : "Do 48 h sucho.";
-  let j0 = i; while(j0 < rows.length && wet(rows[j0])) j0++;
-  const run = rows.slice(i, j0).map(splitP).reduce((a, b) => ({rn:a.rn + b.rn, sn:a.sn + b.sn}), {rn:0, sn:0}), ty = pType(run);
-  const what = ty === "snow" ? "Sníh" : ty === "mix" ? "Déšť se sněhem" : "Déšť";
-  const amt = run.sn >= .5 ? ` ${fmtCM(run.sn)}.` : "";
-  const pct = has(rows[i].pp) ? ` Šance ${Math.round(rows[i].pp)} %.` : "";
-  if(i === 0) return `${what} právě teď.${amt}${pct}`;
+  if(i < 0) return maxPP >= 10 ? `Do 48 h sucho (srážky nejvýš ${Math.round(maxPP)} %).` : "Do 48 h sucho.";
   let j = i; while(j < rows.length && wet(rows[j])) j++;
-  const when = dayPhrase(rows[i].time.slice(0, 10), rows[0].time.slice(0, 10)).toLowerCase();
-  return `${what} ${when} od ${rows[i].hr}:00, asi ${j - i} h.${amt}${pct}`;
+  const run = rows.slice(i, j).map(splitP).reduce((a, b) => ({rn:a.rn + b.rn, sn:a.sn + b.sn}), {rn:0, sn:0}), ty = pType(run);
+  const what = ty === "snow" ? "Sníh" : ty === "mix" ? "Déšť se sněhem" : "Déšť";
+  const amt = [run.rn >= .3 ? fmtMM(run.rn) : "", run.sn >= .5 ? fmtCM(run.sn) : ""].filter(Boolean).join(", ");
+  const pct = has(rows[i].pp) ? Math.round(rows[i].pp) + " %" : "";
+  const extra = [amt, pct].filter(Boolean).join(", ");
+  const when = i === 0 ? "teď" + (j < rows.length ? ` do ${rows[j].hr} h` : "")
+    : dayPhrase(rows[i].time.slice(0, 10), rows[0].time.slice(0, 10)).toLowerCase() + ` ${rows[i].hr}–${j < rows.length ? rows[j].hr : rows[j - 1].hr + 1} h`;
+  return `${what} ${when}${extra ? ` (${extra})` : ""}.`;
 }
 
 // "do zítřka odpoledne", "do večera", "do středy ráno": the end of a spell in words.
@@ -844,36 +864,35 @@ function hazards(d){
   if(!R.length) return out;
   const day = r => r.time.slice(0, 10), phr = r => dayPhrase(day(r), d.today).toLowerCase();
   const span = (i, f) => { let j = i; while(j < R.length && f(R[j])) j++; return j; };
-  const end = (i, j) => j >= R.length ? "" : day(R[j]) === day(R[i]) ? ` do ${R[j].hr}:00` :
-    dayPhrase(day(R[j]), day(R[i])) !== "Zítra" ? `, asi ${j - i} h` : R[j].hr === 0 ? " do půlnoci" :
-    day(R[i]) === d.today ? ` do zítra ${R[j].hr}:00` : ` do ${R[j].hr}:00`;
-  const when = (i, j) => i === 0 ? "teď" + end(i, j) : `${phr(R[i])} od ${R[i].hr}:00` + end(i, j);
+  // "teď do 9 h", "zítra 8–10 h", "v úterý od 22 h" (spells longer than 12 h get only a start)
+  const when = (i, j) => i === 0 ? "teď" + (j < R.length && j <= 12 ? ` do ${R[j].hr} h` : "") :
+    `${phr(R[i])} ` + (j < R.length && j - i <= 12 ? `${R[i].hr}–${R[j].hr} h` : `od ${R[i].hr} h`);
   const first = f => { const i = R.findIndex(f); return i < 0 ? null : {i, j:span(i, f)}; };
   const rain = r => splitP(r).rn, snow = r => splitP(r).sn;
   // Frost
   const fr = r => has(r.t) && r.t < 0;
   if(fr(R[0])){
     const j = span(0, fr), mn = Math.min(...R.slice(0, j).map(r => r.t));
-    out.push({t: j >= R.length ? `Mrzne a mrznout bude ještě přes dva dny, nejvíc ${deg(mn)}.` : `Mrzne a mrznout bude až ${untilWords(R[j], d.today)}, nejvíc ${deg(mn)}.`});
+    out.push({t: j >= R.length ? `Mrzne přes 2 dny, až ${deg(mn)}.` : `Mrzne ${untilWords(R[j], d.today)}, až ${deg(mn)}.`});
   } else {
     const f = first(fr);
-    if(f) out.push({t:`Mrznout začne ${phr(R[f.i])} kolem ${R[f.i].hr}:00, až ${deg(Math.min(...R.slice(f.i, f.j).map(r => r.t)))}.`});
+    if(f) out.push({t:`Mráz ${phr(R[f.i])} od ${R[f.i].hr} h, až ${deg(Math.min(...R.slice(f.i, f.j).map(r => r.t)))}.`});
   }
   // Glaze: freezing rain or drizzle, or rain falling at or below freezing.
   const gl = r => ICE_CODES.includes(r.code) || (rain(r) >= .1 && has(r.t) && r.t <= .5);
   const g = first(gl);
-  if(g) out.push({t:`Hrozí ledovka (mrznoucí déšť) ${when(g.i, g.j)}.`, warn:true});
+  if(g) out.push({t:`Ledovka ${when(g.i, g.j)}.`, warn:true});
   // Black ice: wet from rain in the last 6 hours, then freezing.
   const S = d.slots.filter(x => x.span === 1), k0 = S.findIndex(x => x.time === R[0].time);
   const wetBefore = i => { const k = k0 + i; if(k0 < 0) return false; for(let q = Math.max(0, k - 6); q < k; q++) if(rain(S[q]) >= .1 && S[q].t > -1) return true; return false; };
   const ni = R.findIndex((r, i) => has(r.t) && r.t <= 0 && !gl(r) && wetBefore(i));
-  if(ni >= 0 && (!g || ni < g.i || ni >= g.j)) out.push({t:`Hrozí náledí ${ni === 0 ? "teď" : phr(R[ni]) + " od " + R[ni].hr + ":00"}, mokro zamrzá.`, warn:true});
+  if(ni >= 0 && (!g || ni < g.i || ni >= g.j)) out.push({t:`Náledí ${ni === 0 ? "teď" : phr(R[ni]) + " od " + R[ni].hr + " h"}.`, warn:true});
   // Rime: only when the model itself forecasts freezing fog for at least 3 hours. High humidity alone is not enough
   // (clear frosty nights give hoarfrost, not rime). Said softly: ČHMÚ warnings, if any, are shown below.
   const rime = r => r.code === 48 || (r.code === 45 && has(r.t) && r.t < 0);
   let ri = null;
   for(let i = 0; i < R.length && !ri; i++) if(rime(R[i])){ const j = span(i, rime); if(j - i >= 3) ri = {i, j}; else i = j; }
-  if(ri) out.push({t:`Možná mrznoucí mlha a slabá námraza ${when(ri.i, ri.j)}.`});
+  if(ri) out.push({t:`Možná námraza ${when(ri.i, ri.j)}.`});
   else {
     const fog = first(r => r.code === 45);
     if(fog) out.push({t:`Mlha ${when(fog.i, fog.j)}.`});
@@ -888,13 +907,13 @@ function hazards(d){
     }
   }
   if(pc){ const fall = pc.dp < 0, v = Math.round(Math.abs(pc.dp));
-    out.push({t:`Tlak ${pc.w === 3 ? "rychle " : "výrazně "}${fall ? "klesne" : "stoupne"} ${pc.i === 0 ? "hned teď" : phr(R[pc.i]) + " od " + R[pc.i].hr + ":00"}, o ${v} hPa za ${pc.w} h.`,
+    out.push({t:`Tlak ${fall ? "klesne" : "stoupne"} o ${v} hPa za ${pc.w} h, ${pc.i === 0 ? "teď" : phr(R[pc.i]) + " od " + R[pc.i].hr + " h"}.`,
       warn: Math.abs(pc.dp) >= (pc.w === 3 ? 5 : 10)}); }
   // Strong sun: UV index 6 and more (high), 8 and more (very high).
   if(state.uv){
     const uv = r => state.uv.get(r.time), hi = r => has(uv(r)) && uv(r) >= 6, u = first(hi);
     if(u){ const mx = Math.max(...R.slice(u.i, u.j).map(uv)), v = Math.round(mx);
-      out.push({t:`${v >= 8 ? "Velmi silné" : "Silné"} UV ${u.i === 0 ? "teď" : phr(R[u.i])} ${u.i === 0 ? "do " + R[Math.min(u.j, R.length - 1)].hr : R[u.i].hr + "–" + R[Math.min(u.j, R.length - 1)].hr} h, index až ${v}. Snadno se spálíte, chraňte se.`, warn:v >= 8}); }
+      out.push({t:`${v >= 8 ? "Velmi silné" : "Silné"} UV ${when(u.i, u.j)} (index ${v}).`, warn:v >= 8}); }
   }
   // Heat over 30 °C.
   const hot = r => has(r.t) && r.t >= 30, ht = first(hot);
@@ -922,14 +941,14 @@ function sunText(d){
     let best = null, i = 0;
     while(i < rs.length){ if(h(rs[i]) < .5){ i++; continue; } let j = i; while(j < rs.length && h(rs[j]) >= .5 && rs[j].hr === rs[i].hr + (j - i)) j++;
       if(!best || j - i > best.j - best.i) best = {i, j}; i = j; }
-    const hrs = Math.round(tot), amt = hrs < 1 ? "chvílemi" : `asi ${hrs} h`;
-    const when = best && best.j - best.i >= 2 && best.j - best.i < rs.length ? `, hlavně ${own ? rs[best.i].hr - 1 : rs[best.i].hr}–${own ? rs[best.j - 1].hr : rs[best.j - 1].hr + 1} h` : "";
+    const hrs = Math.round(tot), amt = hrs < 1 ? "chvílemi" : `${hrs} h`;
+    const when = best && best.j - best.i >= 2 && best.j - best.i < rs.length ? ` (${own ? rs[best.i].hr - 1 : rs[best.i].hr}–${own ? rs[best.j - 1].hr : rs[best.j - 1].hr + 1})` : "";
     return {name, t:`${name} ${amt}${when}`};
   };
   const parts = [part(d.today, "dnes"), part(tmr, "zítra")].filter(Boolean);
   if(!parts.length) return "";
-  if(parts.every(p => p.none)) return parts.length > 1 ? "Slunce dnes ani zítra skoro nebude." : `Slunce ${parts[0].name} skoro nebude.`;
-  return "Slunce " + parts.map(p => p.none ? `${p.name} skoro nebude` : p.t).join(", ") + ".";
+  if(parts.every(p => p.none)) return parts.length > 1 ? "Dnes ani zítra skoro bez slunce." : `${parts[0].name === "dnes" ? "Dnes" : "Zítra"} skoro bez slunce.`;
+  return "Slunce " + parts.map(p => p.none ? `${p.name} skoro ne` : p.t).join(", ") + ".";
 }
 const hazardsHTML = d => hazards(d).map(h => h.warn ? ` <b class="hz">${esc(h.t)}</b>` : " " + esc(h.t)).join("");
 
@@ -1097,21 +1116,21 @@ function headsUp(d){
   let frostSaid = freezingNow, snowSaid = false, windSaid = false, heatSaid = d.rows.some(r => has(r.t) && r.t >= 30);
   list.forEach((x, i) => {
     if(!isFinite(x.min)) return;
-    if(!frostSaid && x.min <= -.5){ add(x.date, "začne mrznout, až " + deg(x.min)); frostSaid = true; }
+    if(!frostSaid && x.min <= -.5){ add(x.date, "mráz až " + deg(x.min)); frostSaid = true; }
     else if(x.min <= -10) add(x.date, "silný mráz, až " + deg(x.min));
-    if(!snowSaid && x.snow >= 1){ add(x.date, (x.mix ? "déšť se sněhem, sněhu " : "sněžení, ") + "asi " + fmtCM(x.snow)); snowSaid = true; }
-    if(x.rain >= 15) add(x.date, "vydatný déšť, asi " + Math.round(x.rain) + " mm");
+    if(!snowSaid && x.snow >= 1){ add(x.date, (x.mix ? "déšť se sněhem " : "sníh ") + fmtCM(x.snow)); snowSaid = true; }
+    if(x.rain >= 15) add(x.date, "déšť " + Math.round(x.rain) + " mm");
     if(x.storm && x.date > end48) add(x.date, "bouřky");
-    if(!windSaid && x.gust >= 15){ add(x.date, (x.gust >= 25 ? "velmi silný vítr" : "silný vítr") + ", nárazy až " + Math.round(x.gust) + " m/s"); windSaid = true; }
-    if(!heatSaid && x.max >= 30){ add(x.date, "vedro, až " + deg(x.max)); heatSaid = true; }
+    if(!windSaid && x.gust >= 15){ add(x.date, (x.gust >= 25 ? "velmi silný vítr" : "silný vítr") + " " + Math.round(x.gust) + " m/s"); windSaid = true; }
+    if(!heatSaid && x.max >= 30){ add(x.date, "vedro až " + deg(x.max)); heatSaid = true; }
     const prev = list[i - 1];
     if(prev && isFinite(prev.max) && i > 0){
-      if(prev.max - x.max >= 8) add(x.date, "výrazné ochlazení");
-      else if(x.max - prev.max >= 8) add(x.date, "výrazné oteplení");
+      if(prev.max - x.max >= 8) add(x.date, "ochlazení o " + Math.round(prev.max - x.max) + "°");
+      else if(x.max - prev.max >= 8) add(x.date, "oteplení o " + Math.round(x.max - prev.max) + "°");
     }
   });
   const lines = [...out.entries()].slice(0, 4).map(([date, parts]) => {
-    const t = dayPhrase(date, d.today) + " " + parts.join(", ") + (lv[date] === "lo" ? " (zatím nejisté)" : "") + ".";
+    const t = dayPhrase(date, d.today) + " " + parts.join(", ") + (lv[date] === "lo" ? " (nejisté)" : "") + ".";
     return `<div>${esc(t)}</div>`;
   });
   return lines.length ? `<div class="heads">${lines.join("")}</div>` : "";
@@ -1331,16 +1350,15 @@ function renderDaily(){
   const lv = Object.fromEntries(reliability().map(r => [r.date, r.level]));
   const half = (h, isDay) => !h ? `<div class="half${isDay ? "" : " n"}"><b>–</b></div>` :
     `<div class="half${isDay ? "" : " n"}">${icon(h.code, isDay, h.ty && (h.mm >= .3 || (h.pp !== null && h.pp >= 50)) ? {ty:h.ty, lv:lvTotal(h.sp)} : null)}<b class="num">${deg(h.temp)}</b>
-     <span class="pp num${h.pp !== null && h.pp < 20 ? " low" : ""}">${h.pp === null ? "" : Math.round(h.pp) + " %"}</span>${barb(h.w, h.wd, h.g)}${windTxt(h.w, h.g)}</div>`;
+     <span class="pp num${h.pp !== null && h.pp < 20 ? " low" : ""}">${h.pp === null ? "" : Math.round(h.pp) + " %"}</span><span class="pa num">${[h.sp.rn >= .05 ? fmtMM(h.sp.rn) : "", h.sp.sn >= .05 ? fmtCM(h.sp.sn) : ""].filter(Boolean).join(" ")}</span>${barb(h.w, h.wd, h.g)}${windTxt(h.w, h.g)}</div>`;
   el.innerHTML = list.map(x => {
     const dt = new Date(Date.parse(x.date + "T00:00Z")), z = {rn:0, sn:0};
     [x.day, x.night].forEach(h => { if(h){ z.rn += h.sp.rn; z.sn += h.sp.sn; } });
     const name = x.date === d.today ? "Dnes" : wd[dt.getUTCDay()];
     return `<div class="dday${x.ext ? " ext" : ""}${lv[x.date] ? " lv-" + lv[x.date] : ""}"><div class="dn">${name} <span class="num">${dt.getUTCDate()}.</span></div>
-      <div class="halves">${half(x.day, true)}${half(x.night, false)}</div>
-      <div class="mm num">${[z.rn >= .05 ? fmtMM(z.rn) : "", z.sn >= .05 ? fmtCM(z.sn) : ""].filter(Boolean).join(" · ")}</div></div>`;
+      <div class="halves">${half(x.day, true)}${half(x.night, false)}</div></div>`;
   }).join("");
-  $("dnote").textContent = "Vlevo den (6 až 18 h) s nejvyšší teplotou, vpravo noc (18 až 6 h) s nejnižší. Pod tím šance srážek, nejsilnější vítr v m/s s ↑ nárazy a úhrn: déšť v mm, sníh ❄ v cm. 1 až 3 kapky či vločky: slabé až silné srážky. Pozadí: jistota předpovědi (zelená vysoká, žlutá střední, červená nízká)." + (d.extFrom ? " Dny označené mix jsou za hranou vybraného modelu a doplňuje je směs modelů." : "");
+  $("dnote").textContent = "Vlevo den (6 až 18 h) s nejvyšší teplotou, vpravo noc (18 až 6 h) s nejnižší. Pod tím šance srážek, tučně úhrn (déšť v mm, sníh ❄ v cm) a nejsilnější vítr v m/s s ↑ nárazy. 1 až 3 kapky či vločky: slabé až silné srážky. Pozadí: jistota předpovědi (zelená vysoká, žlutá střední, červená nízká)." + (d.extFrom ? " Dny označené mix jsou za hranou vybraného modelu a doplňuje je směs modelů." : "");
 }
 
 /* Reliability: the ensemble's own spread plus agreement between the models */
@@ -1819,14 +1837,14 @@ function nowcastText(){
   if(st.length < 4) return "";
   const d = state.data[state.model], t0 = d && d.rows && d.rows[0] ? d.rows[0].t : null;
   const kind = !has(t0) || t0 > 2 ? 0 : t0 <= 0 ? 1 : 2;
-  const mins = m => m <= 5 ? "pár minut" : m + " minut";
+  const mins = m => m <= 5 ? "pár minut" : m + " min";
   if(st[0].wet){
     const dry = st.findIndex((x, i) => i > 0 && !x.wet && (!st[i + 1] || !st[i + 1].wet));
     const now = ["Prší", "Sněží", "Prší nebo sněží"][kind];
-    return dry < 0 ? `${now} a podle radaru hned tak nepřestane.` : `${now}, podle radaru přestane asi za ${mins(st[dry].m)}.`;
+    return dry < 0 ? `Radar: ${now.toLowerCase()} a hned nepřestane.` : `Radar: ${now.toLowerCase()}, přestane za ${mins(st[dry].m)}.`;
   }
   const w = st.find(x => x.wet);
-  return w ? `Podle radaru začne ${["pršet", "sněžit", "pršet nebo sněžit"][kind]} asi za ${mins(w.m)}.` : "";
+  return w ? `Radar: za ${mins(w.m)} začne ${["pršet", "sněžit", "pršet nebo sněžit"][kind]}.` : "";
 }
 function radarNote(){
   const fut = radar.frames.filter(f => f.future), h = fut.length ? Math.round((fut[fut.length - 1].t - radar.now) / 3600e3) : 0;
