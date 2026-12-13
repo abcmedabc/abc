@@ -508,7 +508,7 @@ footer a{color:var(--accent)}
   </details>
 
   <footer><span id="upd"></span><button type="button" id="refresh">Obnovit</button>
-    <span>Data: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> (DWD, ČHMÚ, ECMWF, NOAA, Météo-France, Met Office) a <a href="https://www.yr.no/" target="_blank" rel="noopener">MET Norway</a>. Radar a stanice: <a href="https://opendata.chmi.cz/" target="_blank" rel="noopener">ČHMÚ</a>, výstrahy <a href="https://vystrahy-cr.chmi.cz/" target="_blank" rel="noopener">ČHMÚ</a>, čidla <a href="https://sensor.community/" target="_blank" rel="noopener">Sensor.Community</a>, mapa © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>. Hledání: <a href="https://photon.komoot.io/" target="_blank" rel="noopener">Photon</a>, © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a></span></footer>
+    <span>Data: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> (DWD, ČHMÚ, ECMWF, NOAA, Météo-France, Met Office), <a href="https://data.hub.geosphere.at/" target="_blank" rel="noopener">GeoSphere Austria</a> (CC BY 4.0) a <a href="https://www.yr.no/" target="_blank" rel="noopener">MET Norway</a>. Radar a stanice: <a href="https://opendata.chmi.cz/" target="_blank" rel="noopener">ČHMÚ</a>, výstrahy <a href="https://vystrahy-cr.chmi.cz/" target="_blank" rel="noopener">ČHMÚ</a>, čidla <a href="https://sensor.community/" target="_blank" rel="noopener">Sensor.Community</a>, mapa © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>. Hledání: <a href="https://photon.komoot.io/" target="_blank" rel="noopener">Photon</a>, © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a></span></footer>
 </main>
 
 <script>if(!LITE) document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"><\/script>');</script>
@@ -518,7 +518,7 @@ const MODELS = [
   {id:"best_match",           short:"Mix", name:"Nejlepší mix",  src:"Open-Meteo vybere podle místa"},
   {id:"icon_seamless",        name:"ICON",          src:"DWD, Německo, až 2 km"},
   {id:"chmi_aladin_seamless", name:"ALADIN",        src:"ČHMÚ, 1 km v Česku, jinde 2,3 km"},
-  {id:"geosphere_seamless",   name:"C-LAEF",        src:"GeoSphere Rakousko, 1 km"},
+  {id:"geosphere",            name:"C-LAEF",        src:"GeoSphere Rakousko, 1 km, 2,5 dne", geo:true},
   {id:"metno",                name:"Yr.no",         src:"MET Norway", metno:true},
   {id:"ecmwf_ifs025",         name:"ECMWF IFS",     src:"Evropské centrum"},
   {id:"ukmo_seamless",        name:"UKMO",          src:"Met Office, Británie"},
@@ -532,7 +532,7 @@ const inCZ = p => p.cc ? p.cc === "CZ" : (p.lat > 48.55 && p.lat < 51.06 && p.lo
 // National models: Czechia and Slovakia ALADIN (ČHMÚ, same model family as SHMÚ), Austria C-LAEF (GeoSphere).
 const inBox = (p, a, b, c, d) => p.lat > a && p.lat < b && p.lon > c && p.lon < d;
 const country = p => p.cc || (inCZ(p) ? "CZ" : inBox(p, 47.73, 49.61, 16.83, 22.57) ? "SK" : inBox(p, 46.37, 49.02, 9.53, 17.16) ? "AT" : "");
-const defaultModel = p => ({CZ:"chmi_aladin_seamless", SK:"chmi_aladin_seamless", AT:"geosphere_seamless"})[country(p)] || "best_match";
+const defaultModel = p => ({CZ:"chmi_aladin_seamless", SK:"chmi_aladin_seamless", AT:"geosphere"})[country(p)] || "best_match";
 const $ = id => document.getElementById(id);
 const store = {
   get(k, d){ try{ const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; }catch(e){ return d; } },
@@ -687,6 +687,59 @@ async function fetchMetno(p, offsetP){
   return finish(slots, offset);
 }
 
+/* GeoSphere Austria C-LAEF AlpeAdria 1 km (deterministic), straight from the GeoSphere Data Hub (CORS allowed, CC BY 4.0).
+   About 60 hours, every 3 hours. Later hours come from the Open-Meteo mix, as for ALADIN. */
+const GEO_BOX = [43.0, 5.04, 51.49, 22.56];
+async function fetchGeo(p, bmP){
+  if(!(p.lat > GEO_BOX[0] && p.lat < GEO_BOX[2] && p.lon > GEO_BOX[1] && p.lon < GEO_BOX[3])) throw new Error("Model pro toto místo nemá data");
+  const par = ["2t", "2r", "tp", "sf", "pt", "10u", "10v", "10fg", "tcc", "msl", "sund", "cape"];
+  const url = "https://dataset.api.hub.geosphere.at/v1/timeseries/forecast/nwp-v2-1h-1km?" + par.map(x => "parameters=" + x).join("&") +
+    "&lat_lon=" + p.lat.toFixed(4) + "," + p.lon.toFixed(4) + "&output_format=geojson";
+  // Chance of precipitation from the C-LAEF ensemble percentiles (10th, 50th, 90th) of hourly precipitation.
+  const eUrl = "https://dataset.api.hub.geosphere.at/v1/timeseries/forecast/ensemble-v2-1h-1km?parameters=tp_p10&parameters=tp_p50&parameters=tp_p90" +
+    "&lat_lon=" + p.lat.toFixed(4) + "," + p.lon.toFixed(4) + "&output_format=geojson";
+  const [j, bm, en] = await Promise.all([getJSON(url), bmP.catch(() => null), getJSON(eUrl).catch(() => null)]);
+  const eP = (en && en.features && en.features[0] && en.features[0].properties.parameters) || {}, eIdx = new Map((en && en.timestamps || []).map((t, i) => [Date.parse(t), i]));
+  const chance = ts => {
+    const i = eIdx.get(Date.parse(ts)); if(i === undefined) return null;
+    const q = ["tp_p10", "tp_p50", "tp_p90"].map(k => eP[k] && eP[k].data[i]); if(!q.every(has)) return null;
+    const thr = .1; let F;
+    if(thr <= q[0]) F = .05; else if(thr <= q[1]) F = .1 + .4 * (thr - q[0]) / Math.max(1e-6, q[1] - q[0]);
+    else if(thr <= q[2]) F = .5 + .4 * (thr - q[1]) / Math.max(1e-6, q[2] - q[1]); else F = q[2] > 0 ? .97 : 1;
+    return Math.round((1 - F) * 20) * 5;
+  };
+  const P = (j.features && j.features[0] && j.features[0].properties.parameters) || {}, v = k => (P[k] && P[k].data) || [];
+  const offset = bm ? bm.offset : -new Date().getTimezoneOffset() * 60;
+  const bmDay = new Map(bm ? bm.slots.map(x => [x.time, x.day]) : []);
+  const slots = [];
+  (j.timestamps || []).forEach((ts, i) => {
+    const t = v("2t")[i]; if(!has(t)) return;
+    const time = new Date(Date.parse(ts) + offset * 1000).toISOString().slice(0, 16), hr = +time.slice(11, 13);
+    const u = v("10u")[i], w0 = v("10v")[i], ws = has(u) && has(w0) ? Math.hypot(u, w0) : null;
+    const wd = ws ? (Math.atan2(-u, -w0) * 180 / Math.PI + 360) % 360 : null;
+    const mm = v("tp")[i], sf = v("sf")[i] || 0, pt = v("pt")[i], tcc = v("tcc")[i], cape = v("cape")[i], rh = v("2r")[i];
+    let code;
+    if(has(mm) && mm >= .1){
+      const fr = sf / mm;
+      if(pt === 3 || pt === 12) code = pt === 12 ? 56 : mm >= 2 ? 67 : 66;
+      else if(has(cape) && cape >= 800 && mm >= .5) code = 95;
+      else if(fr >= .8) code = mm < 1 ? 71 : mm < 3 ? 73 : 75;
+      else if(fr >= .2) code = 68;
+      else if(pt === 11) code = mm < .5 ? 51 : 53;
+      else code = mm < 1 ? 61 : mm < 4 ? 63 : 65;
+    } else code = !has(tcc) ? null : tcc < 15 ? 0 : tcc < 40 ? 1 : tcc < 75 ? 2 : 3;
+    const msl = v("msl")[i];
+    slots.push({ time, hr, span:1, t, tmax:t, tmin:t, f:feels(t, rh, ws), pp:chance(ts), mm, sn: sf * .7, code,
+      w:ws, wd, g:v("10fg")[i], rh, sun:v("sund")[i], p: has(msl) ? msl / 100 : null,
+      day: bmDay.has(time) ? bmDay.get(time) : (hr >= 7 && hr < 19) });
+  });
+  if(!slots.length) throw new Error("Model pro toto místo nemá data");
+  // After the model ends, continue with the Open-Meteo mix.
+  const last = slots[slots.length - 1].time;
+  if(bm) slots.push(...bm.slots.filter(x => x.time > last));
+  return finish(slots, offset);
+}
+
 const ENS_MODELS = "icon_seamless,ecmwf_ifs025";
 async function fetchEns(p){
   const j = await getJSON("https://ensemble-api.open-meteo.com/v1/ensemble?latitude=" + p.lat.toFixed(4) + "&longitude=" + p.lon.toFixed(4) +
@@ -730,7 +783,8 @@ async function load(){
     .catch(e => { if(token === state.token){ state.ens = {error: e.message || "Chyba"}; render(); } });
   // In low bandwidth mode only the chosen model and the mix (for days beyond short models).
   const USE = LITE ? MODELS.filter(m => m.id === state.model || m.id === "best_match") : MODELS;
-  for(const m of USE) if(!m.metno) jobs[m.id] = fetchOM(m.id, p);
+  for(const m of USE) if(!m.metno && !m.geo) jobs[m.id] = fetchOM(m.id, p);
+  for(const m of USE) if(m.geo) jobs[m.id] = fetchGeo(p, jobs.best_match);
   state.uv = null;
   getJSON(`https://api.open-meteo.com/v1/forecast?latitude=${p.lat}&longitude=${p.lon}&hourly=uv_index&forecast_days=3&timezone=auto`)
     .then(j => { if(token !== state.token || !j.hourly) return; state.uv = new Map(j.hourly.time.map((t, i) => [t, j.hourly.uv_index[i]])); render(); }).catch(() => {});
