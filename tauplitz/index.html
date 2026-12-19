@@ -29,6 +29,7 @@ button:focus-visible{outline:3px solid #ffb703;outline-offset:2px}
 #chips::-webkit-scrollbar{display:none}
 .chip,.btn{flex:none;display:inline-flex;align-items:center;gap:7px;min-height:40px;padding:0 13px;border-radius:20px;border:0;background:rgba(255,255,255,.94);color:#0c1b2a;font-size:14px;font-weight:500;box-shadow:0 1px 4px rgba(0,0,0,.2)}
 .chip[aria-pressed=false]{opacity:.55;text-decoration:line-through}
+#openB[aria-pressed=false]{opacity:1;text-decoration:none}#openB[aria-pressed=true]{background:#0c1b2a;color:#fff}
 .dot{width:12px;height:12px;border-radius:50%;flex:none}
 #bar{position:absolute;left:10px;right:10px;bottom:10px;display:flex;gap:8px;align-items:center}
 #bar .sp{flex:1}
@@ -74,7 +75,7 @@ button:focus-visible{outline:3px solid #ffb703;outline-offset:2px}
   <div id="loading">Načítám terén…</div>
   <div id="labels"></div>
   <div id="chips">
-    <button class="chip" id="openB" aria-pressed="true"><span class="dot" style="background:#1f9d55"></span>Jen otevřené</button>
+    <button class="chip" id="openB" aria-pressed="false"><span class="dot" style="background:repeating-linear-gradient(90deg,#e0262b 0 3px,transparent 3px 5px);border-radius:2px;height:5px"></span>Skrýt zavřené</button>
     <button class="chip" data-g="b" aria-pressed="true"><span class="dot" style="background:var(--b)"></span>Lehké</button>
     <button class="chip" data-g="r" aria-pressed="true"><span class="dot" style="background:var(--r)"></span>Střední</button>
     <button class="chip" data-g="k" aria-pressed="true"><span class="dot" style="background:var(--k)"></span>Těžké</button>
@@ -240,11 +241,14 @@ function init(F){
   const pts=resample(p.p,1.2);
   const grp=new THREE.Group(),w=p.c==='n'?1.6:2.4;
   const em=bmat(0xffffff,.85,-2),cm=bmat(COL[p.c],1,-4);
-  grp.add(new THREE.Mesh(ribbon(pts,w+1.4,.5),em),new THREE.Mesh(ribbon(pts,w,.6),cm));
+  const solid=new THREE.Group(),dots=new THREE.Group();
+  solid.add(new THREE.Mesh(ribbon(pts,w+1.4,.5),em),new THREE.Mesh(ribbon(pts,w,.6),cm));
+  for(let i=0;i<pts.length-1;i+=4){const seg=pts.slice(i,i+3);if(seg.length>1)dots.add(new THREE.Mesh(ribbon(seg,w+1.4,.5),em),new THREE.Mesh(ribbon(seg,w,.6),cm))}
+  dots.visible=false;grp.add(solid,dots);
   const pk=new THREE.Mesh(ribbon(pts,12,1),pickMat);grp.add(pk);
   scene.add(grp);
   const m=pts[Math.floor(pts.length/2)];
-  const it={...p,grp,mats:[cm,em],len:plen(p.p),center:new THREE.Vector3(m.x,ground(m.x,m.z)+1,m.z)};
+  const it={...p,grp,solid,dots,mats:[cm,em],len:plen(p.p),center:new THREE.Vector3(m.x,ground(m.x,m.z)+1,m.z)};
   pk.userData.it=it;pick.push(pk);items.push(it);groups[p.c].push(it);
   if(p.c==='n')grp.visible=false;
  }
@@ -272,25 +276,31 @@ function init(F){
   });
   const a=raw[0],b=raw[raw.length-1];let px=-(b[1]-a[1]),pz=b[0]-a[0];const pl=Math.hypot(px,pz)||1;px/=pl;pz/=pl;
   const off=grpName==='chair'?.9:0,sides=off?[1,-1]:[0];
-  const cm=new THREE.MeshBasicMaterial({color:grpName==='chair'?0x1e2226:0x4a525c,transparent:true});
+  const cm=new THREE.MeshBasicMaterial({color:0x1e2226,transparent:true});
+  let dm=null;
+  if(grpName==='drag'){const gp=resample(raw,1.2);dm=bmat(0x2b2f35,.85,-3);grp.add(new THREE.Mesh(ribbon(gp,3,.55),bmat(0xffffff,.9,-2)),new THREE.Mesh(ribbon(gp,1.5,.65),dm))}
   const lens=[0];for(let i=1;i<path.length;i++)lens.push(lens[i-1]+path[i].distanceTo(path[i-1]));
   const total=lens[lens.length-1];
   for(const sd of sides){
    const cp=new THREE.CurvePath();
    const op=path.map(v=>new THREE.Vector3(v.x+px*off*sd,v.y,v.z+pz*off*sd));
    for(let i=1;i<op.length;i++)cp.add(new THREE.LineCurve3(op[i-1],op[i]));
-   grp.add(new THREE.Mesh(new THREE.TubeGeometry(cp,op.length*3,grpName==='chair'?.3:.28,4,false),cm));
+   grp.add(new THREE.Mesh(new THREE.TubeGeometry(cp,op.length*3,grpName==='chair'?.3:.45,4,false),cm));
   }
+  const carr=[];
   if(grpName==='chair'){
    const gon=L.t==='gondola',n=Math.max(5,Math.round(total/(gon?9:6)));
-   for(const sd of sides)for(let i=0;i<n;i++){const m=new THREE.Mesh(gon?cabG:chairG,gon?cabM:chairM);grp.add(m);carriers.push({m,u:i/n,sd,path,lens,total,ox:px*off*sd,oz:pz*off*sd,hang:gon?1.6:.9})}
+   for(const sd of sides)for(let i=0;i<n;i++){const m=new THREE.Mesh(gon?cabG:chairG,gon?cabM:chairM);grp.add(m);const c={m,u:i/n,sd,path,lens,total,ox:px*off*sd,oz:pz*off*sd,hang:gon?1.6:.9};carriers.push(c);carr.push(c)}
+  }else if(th>1.5){
+   const n=Math.max(3,Math.round(total/5)),sh=th-1;
+   for(let i=0;i<n;i++){const m=new THREE.Group();const st=new THREE.Mesh(new THREE.BoxGeometry(.18,sh,.18),chairM);st.position.y=sh/2;const bar=new THREE.Mesh(new THREE.BoxGeometry(1.3,.2,.2),chairM);m.add(st,bar);grp.add(m);const c={m,u:i/n,sd:1,path,lens,total,ox:0,oz:0,hang:sh};carriers.push(c);carr.push(c)}
   }
   const cp=new THREE.CurvePath();for(let i=1;i<path.length;i++)cp.add(new THREE.LineCurve3(path[i-1],path[i]));
   const pk=new THREE.Mesh(new THREE.TubeGeometry(cp,path.length*2,5,5,false),pickMat);grp.add(pk);
   scene.add(grp);
   const e0=elev(a[0],a[1]),e1=elev(b[0],b[1]);
   const occ=L.o&&L.t==='chair_lift'?L.o+'sedačková lanovka':L.o&&L.t==='gondola'?L.o+'místná kabinová lanovka':kname;
-  const it={ends:[raw[0],raw[raw.length-1]],n:L.n||kname,kind:'lift',t:L.t,k:occ,grp,mats:[cm],len:plen(L.p),drop:Math.abs(e1-e0),top:Math.max(e0,e1),center:path[Math.floor(path.length/2)].clone()};
+  const it={ends:[raw[0],raw[raw.length-1]],carr,n:L.n||kname,kind:'lift',t:L.t,k:occ,grp,mats:dm?[cm,dm]:[cm],len:plen(L.p),drop:Math.abs(e1-e0),top:Math.max(e0,e1),center:path[Math.floor(path.length/2)].clone()};
   pk.userData.it=it;pick.push(pk);items.push(it);groups[grpName].push(it);
  }
 
@@ -366,7 +376,7 @@ function init(F){
   $('#iD').textContent=desc||'';
   info.classList.add('on');
  }
- function dim(it){items.forEach(o=>{o.mats[0].opacity=!it||o===it?1:.25;if(o.mats[1])o.mats[1].opacity=!it||o===it?.85:.2})}
+ function dim(it){items.forEach(o=>{o.mats[0].opacity=(!it||o===it?1:.25)*(o.kind==='lift'&&o.closed?.4:1);if(o.mats[1])o.mats[1].opacity=(!it||o===it?.85:.2)*(o.kind==='lift'&&o.closed?.4:1)})}
  function openItem(it,x,z){
   cur=it;
   if(it.kind==='lift'){
@@ -416,12 +426,15 @@ function init(F){
 
  // filters + open/closed status
  const chipOn={b:true,r:true,k:true,f:true,chair:true,drag:true,n:false};
- let onlyOpen=true,statusOk=false,statusAt=null,statusMsg='';
+ let onlyOpen=false,statusOk=false,statusAt=null,statusMsg='';
  const STATUS_URL='https://raw.githubusercontent.com/abcmedabc/abc/data-tauplitz/tauplitz-status.json';
  function applyVis(){
   for(const [g,list] of Object.entries(groups))for(const it of list){
    const vis=chipOn[g]&&!(onlyOpen&&it.closed);it.grp.visible=vis;if(!vis&&cur===it)closeInfo();
+   if(it.solid){it.solid.visible=!it.closed;it.dots.visible=!!it.closed}
+   if(it.carr)it.carr.forEach(c=>{c.m.visible=!it.closed;c.stop=!!it.closed});
   }
+  dim(cur);
  }
  const xOn={roads:true,park:true,bus:true};
  document.querySelectorAll('.chip[data-x]').forEach(b=>b.addEventListener('click',()=>{const on=b.getAttribute('aria-pressed')!=='true';b.setAttribute('aria-pressed',on);xOn[b.dataset.x]=on;roadG.visible=xOn.roads}));
@@ -432,7 +445,8 @@ function init(F){
  openB.addEventListener('click',()=>{onlyOpen=!onlyOpen;openB.setAttribute('aria-pressed',onlyOpen);applyVis()});
  const norm=s=>(s||'').toLowerCase().replace(/ß/g,'ss').replace(/ä/g,'a').replace(/ö/g,'o').replace(/ü/g,'u');
  const liftKey=s=>{let t=norm(s).replace(/\b(bergbahn|sesselbahn|gondelbahn|seilbahn)\b/g,' ');const rm=t.match(/\b(i{1,3}|iv)\s*$/);const roman=rm?rm[1]:'';t=t.replace(/\b(i{1,3}|iv)\s*$/,'').replace(/bahn\b/g,'').replace(/lift\b/g,'').replace(/[^a-z]/g,'');return{t,roman}};
- const pisteKey=s=>{const m=norm(s).match(/^\s*(\d+[a-z]?)\s+(.*)$/);const name=(m?m[2]:norm(s)).replace(/pisten?|abfahrt|skiweg/g,'').replace(/[^a-z]/g,'');return{no:m?m[1]:null,name}};
+ const pisteKey=s=>{const m=norm(s).match(/^\s*(\d+[a-z]?)\s+(.*)$/);let t=(m?m[2]:norm(s));const rm=t.match(/\b(i{1,3}|iv)\s*$/);const roman=rm?rm[1]:'';t=t.replace(/\b(i{1,3}|iv)\s*$/,'').replace(/pisten?|piste/g,'').replace(/[^a-z]/g,'');return{no:m?m[1]:null,name:t,roman}};
+ const dice=(a,b)=>{if(!a||!b)return 0;if(a===b)return 1;const bg=s=>{const o=new Map();for(let i=0;i<s.length-1;i++){const g=s.slice(i,i+2);o.set(g,(o.get(g)||0)+1)}return o};const A=bg(a),B=bg(b);let n=0;for(const [g,c] of A)n+=Math.min(c,B.get(g)||0);return 2*n/(a.length+b.length-2)};
  async function loadStatus(){
   let L=[],Pst=[],upd=null;
   try{
@@ -454,10 +468,14 @@ function init(F){
    const m=L.filter(o=>{const q=liftKey(o.nm);return q.t&&(q.t.includes(k.t)||k.t.includes(q.t))&&(!q.roman||q.roman===k.roman)});
    it.closed=m.length>0&&m.every(o=>!o.open);
   }
+  const PK=Pst.map(o=>({...o,k:pisteKey(o.nm)}));
+  const noCount={};PK.forEach(o=>{if(o.k.no)noCount[o.k.no]=(noCount[o.k.no]||0)+1});
   for(const it of [...groups.b,...groups.r,...groups.k,...groups.f]){
-   const nm=pisteKey(it.n||'').name,no=it.no?norm(it.no):null;
-   const m=Pst.filter(o=>{const q=pisteKey(o.nm);return (no&&q.no===no)||(nm.length>3&&q.name.length>3&&(q.name.includes(nm)||nm.includes(q.name)))});
-   it.closed=m.length>0&&m.every(o=>!o.open);
+   const k=pisteKey(it.n||''),no=it.no?norm(it.no):null;
+   let best=null,bs=0;
+   if(k.name.length>3)for(const o of PK){if(k.roman&&o.k.roman&&k.roman!==o.k.roman)continue;if(!k.roman&&o.k.roman||k.roman&&!o.k.roman)continue;const s=dice(k.name,o.k.name);if(s>bs){bs=s;best=o}}
+   if(bs<.72){best=no&&noCount[no]===1?PK.find(o=>o.k.no===no):null}
+   it.closed=!!best&&!best.open;
   }
   statusOk=true;statusMsg='';statusAt=upd;
   const nL=L.filter(o=>!o.open).length,nP=Pst.filter(o=>!o.open).length;
@@ -625,7 +643,7 @@ function init(F){
   if(tween){const k=Math.min(1,(now-tween.t0)/tween.ms),e=ease(k);controls.target.lerpVectors(tween.ft,tween.tt,e);camera.position.lerpVectors(tween.fc,tween.tc,e);if(k>=1)tween=null}
   controls.target.x=lim(controls.target.x,0,WU);controls.target.z=lim(controls.target.z,0,HU);controls.target.y=lim(controls.target.y,0,250);
   controls.update();
-  if(!still)for(const c of carriers){c.u=(c.u+dt*2.5/c.total)%1;placeCarrier(c)}
+  if(!still)for(const c of carriers){if(c.stop)continue;c.u=(c.u+dt*2.5/c.total)%1;placeCarrier(c)}
   const w=wrap.clientWidth,h=wrap.clientHeight;
   const place=(el,p)=>{v.copy(p).project(camera);if(v.z>1||Math.abs(v.x)>1.1||Math.abs(v.y)>1.1){el.style.visibility='hidden';return}el.style.visibility='';el.style.transform=`translate(${(v.x+1)/2*w}px,${(1-v.y)/2*h}px) translate(-50%,calc(-100% - 6px))`};
   lbls.forEach(l=>{if(l.road&&!xOn.roads){l.el.style.visibility='hidden';return}place(l.el,l.v)});
