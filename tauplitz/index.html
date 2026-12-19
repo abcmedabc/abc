@@ -1,0 +1,648 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Tauplitz 3D mapa</title>
+<meta name="claude:search" content="Interaktivní 3D mapa lyžařského střediska Die Tauplitz u Bad Mitterndorfu v Rakousku nad skutečným zasněženým terénem s lesy a skalami. Terén jde otáčet a přibližovat, sjezdovky jsou barevné podle obtížnosti a na lanovkách jezdí sedačky a kabinky. Klepnutím se ukáže název a délka tratě nebo lanovky a z nahrané GPX stopy se spočítá maximální rychlost. Připomíná 3D režim mapy.cz nebo 3D pistemap.">
+<meta name="theme-color" content="#0d4f8b">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{color-scheme:light dark;--card:light-dark(#ffffff,#122133);--ink:light-dark(#0c1b2a,#e6eef7);--mut:light-dark(#4b5e71,#9db0c4);--b:#1d6fe0;--r:#e0262b;--k:#15181c;--f:#f29d00;--n:#1f9d55;--sky:#0d4f8b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%}
+body{background:#cfe2f4;color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow:hidden}
+button{font:inherit;cursor:pointer}
+button:focus-visible{outline:3px solid #ffb703;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#map{position:relative;height:100vh;height:100dvh;background:linear-gradient(#6fa8e0,#cfe2f4 60%,#e9f1f9);overflow:hidden}
+#map canvas{display:block;width:100%;height:100%;touch-action:none}
+#loading{position:absolute;inset:0;display:grid;place-items:center;color:#0c1b2a;font-weight:600;text-align:center;padding:20px}
+#chips{position:absolute;top:10px;left:10px;right:10px;display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+#chips::-webkit-scrollbar{display:none}
+.chip,.btn{flex:none;display:inline-flex;align-items:center;gap:7px;min-height:40px;padding:0 13px;border-radius:20px;border:0;background:rgba(255,255,255,.94);color:#0c1b2a;font-size:14px;font-weight:500;box-shadow:0 1px 4px rgba(0,0,0,.2)}
+.chip[aria-pressed=false]{opacity:.55;text-decoration:line-through}
+.dot{width:12px;height:12px;border-radius:50%;flex:none}
+#bar{position:absolute;left:10px;right:10px;bottom:10px;display:flex;gap:8px;align-items:center}
+#bar .sp{flex:1}
+.btn{min-height:44px;border-radius:22px;font-weight:600}
+.btn.pri{background:var(--sky);color:#fff}
+#about{width:44px;justify-content:center;padding:0;font-weight:700}
+#hint{position:absolute;left:10px;top:60px;font-size:13px;color:#0c1b2a;background:rgba(255,255,255,.86);padding:4px 10px;border-radius:12px;transition:opacity .5s;max-width:calc(100% - 20px)}
+#labels{position:absolute;inset:0;pointer-events:none}
+.lbl{position:absolute;left:0;top:0;white-space:nowrap;font-size:13px;font-weight:600;color:#0c1b2a;background:rgba(255,255,255,.88);padding:2px 8px;border-radius:5px;line-height:1.3;will-change:transform}
+.lbl small{font-weight:400;color:#4b5e71;margin-left:4px;font-size:13px}
+.lbl.pk::after{content:"";position:absolute;left:50%;bottom:-5px;margin-left:-5px;border:5px solid transparent;border-bottom:0;border-top-color:rgba(255,255,255,.88)}
+.lbl.sel{background:#0c1b2a;color:#fff;z-index:2}
+.lbl.sel::after{border-top-color:#0c1b2a}
+.bdg{position:absolute;left:0;top:0;pointer-events:auto;border:2px solid #fff;color:#fff;font-weight:700;font-size:12px;line-height:1;padding:0;display:grid;place-items:center;box-shadow:0 1px 3px rgba(0,0,0,.35);will-change:transform}
+.bdg.park{width:24px;height:24px;border-radius:5px;background:#1a5fb4;font-size:14px}
+.bdg.bus{min-width:30px;height:20px;padding:0 4px;border-radius:10px;background:#2f9e44;font-size:11px}
+.bdg.bus.ski{background:#e8590c}
+#speed{position:absolute;right:10px;top:60px;width:min(300px,calc(100% - 20px));background:var(--card);color:var(--ink);border-radius:14px;padding:12px 14px;box-shadow:0 6px 24px rgba(0,0,0,.28);display:none}
+#speed.on{display:block}
+#speed .big{display:flex;align-items:baseline;gap:8px}
+#speed .big b{font-size:52px;line-height:1;font-variant-numeric:tabular-nums}
+#speed .big span{color:var(--mut);font-weight:600}
+#speed .sts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:8px}
+#speed .sts b{display:block;font-size:22px;font-variant-numeric:tabular-nums}
+#speed .sts span{font-size:13px;color:var(--mut)}
+#speed .nt{font-size:13px;color:var(--mut)}#speed .nt:empty{display:none}
+#speed .acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+#speed .acts button{min-height:38px;padding:0 10px;border-radius:19px;border:1px solid color-mix(in srgb,var(--ink) 25%,transparent);background:transparent;color:var(--ink);font-size:13px}
+#map{padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+#chips{top:calc(10px + env(safe-area-inset-top))}#bar{bottom:calc(10px + env(safe-area-inset-bottom))}
+#info{position:absolute;left:10px;right:10px;bottom:64px;max-width:420px;background:var(--card);color:var(--ink);border-radius:12px;padding:14px 44px 14px 16px;box-shadow:0 6px 24px rgba(0,0,0,.28);display:none}
+#info.on{display:block}
+#iT{font-size:21px;font-weight:700;line-height:1.2;margin:0}
+#iM{display:flex;align-items:center;gap:8px;margin:6px 0 2px;font-weight:500;font-size:15px}
+#iD{margin:4px 0 0;color:var(--mut);font-size:15px}
+#iD a{color:inherit}
+#iG{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-top:8px;font-size:14px;font-variant-numeric:tabular-nums}
+#iG:empty{display:none}
+#copy{min-height:36px;padding:0 12px;border-radius:18px;border:1px solid color-mix(in srgb,var(--ink) 25%,transparent);background:transparent;color:var(--ink);font-size:14px}
+#close{position:absolute;top:6px;right:6px;width:40px;height:40px;border:0;border-radius:20px;background:transparent;color:var(--ink);font-size:24px;line-height:1}
+</style>
+<section id="map" aria-label="3D mapa areálu Tauplitz">
+  <div id="loading">Načítám terén…</div>
+  <div id="labels"></div>
+  <div id="chips">
+    <button class="chip" id="openB" aria-pressed="true"><span class="dot" style="background:#1f9d55"></span>Jen otevřené</button>
+    <button class="chip" data-g="b" aria-pressed="true"><span class="dot" style="background:var(--b)"></span>Lehké</button>
+    <button class="chip" data-g="r" aria-pressed="true"><span class="dot" style="background:var(--r)"></span>Střední</button>
+    <button class="chip" data-g="k" aria-pressed="true"><span class="dot" style="background:var(--k)"></span>Těžké</button>
+    <button class="chip" data-g="f" aria-pressed="true"><span class="dot" style="background:var(--f)"></span>Skiroute</button>
+    <button class="chip" data-g="chair" aria-pressed="true"><span class="dot" style="background:#c8102e;border-radius:3px"></span>Lanovky</button>
+    <button class="chip" data-g="drag" aria-pressed="true"><span class="dot" style="background:#59616b;border-radius:2px;height:4px"></span>Vleky</button>
+    <button class="chip" data-g="n" aria-pressed="false"><span class="dot" style="background:var(--n)"></span>Běžky</button>
+    <button class="chip" data-x="roads" aria-pressed="true"><span class="dot" style="background:#f2c230;border-radius:2px;height:5px"></span>Silnice</button>
+    <button class="chip" data-x="park" aria-pressed="true"><span class="dot" style="background:#1a5fb4;border-radius:3px"></span>Parkoviště</button>
+    <button class="chip" data-x="bus" aria-pressed="true"><span class="dot" style="background:#e8590c"></span>Skibus</button>
+  </div>
+  <div id="hint">Táhni pro otočení, dvěma prsty přibliž. GPS zapne rychloměr.</div>
+  <div id="bar">
+    <button class="btn" id="gpsB">GPS</button>
+    <button class="btn" id="gpxB" aria-label="Nahrát GPX stopu">GPX</button>
+    <input type="file" id="gpx" accept=".gpx,application/gpx+xml" hidden>
+    <span class="sp"></span>
+    <button class="btn" id="about" aria-label="Zdroje dat">i</button>
+    <button class="btn pri" id="reset" aria-label="Výchozí pohled">Výchozí</button>
+  </div>
+  <div id="speed" aria-live="polite">
+    <div class="big"><b id="sNow">0</b><span id="sMode">km/h</span></div>
+    <div class="sts"><div><b id="sMax">–</b><span>max km/h</span></div><div><b id="sKm">0</b><span>km na lyžích</span></div><div><b id="sDown">0</b><span>m sjeto</span></div></div>
+    <div class="nt" id="sLift"></div><div class="nt" id="sNote"></div>
+    <div class="acts"><button id="sExport">Uložit GPX</button><button id="sReset">Nový den</button><button id="sStop">Vypnout GPS</button></div>
+  </div>
+  <div id="info" role="dialog" aria-live="polite">
+    <button id="close" aria-label="Zavřít">×</button>
+    <p id="iT"></p>
+    <div id="iM"></div>
+    <p id="iD"></p>
+    <div id="iG"></div>
+  </div>
+</section>
+
+<script src="three.min.js"></script>
+<script src="OrbitControls.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const wrap=$('#map'),labels=$('#labels'),loading=$('#loading');
+const DIFF={b:'lehká (modrá)',r:'středně těžká (červená)',k:'těžká (černá)',f:'skiroute, neupravovaná'};
+const COL={b:0x1d6fe0,r:0xe0262b,k:0x15181c,f:0xf29d00,n:0x1f9d55};
+const CSSC={b:'var(--b)',r:'var(--r)',k:'var(--k)',f:'var(--f)',n:'var(--n)'};
+const LIFT={gondola:['Kabinová lanovka','chair',12],chair_lift:['Sedačková lanovka','chair',8],'t-bar':['Kotvový vlek','drag',3.5],platter:['Talířový vlek','drag',3],rope_tow:['Lanový vlek','drag',2],magic_carpet:['Pás pro děti','drag',.8],drag_lift:['Vlek','drag',3]};
+const EX=1.3,BASE=700,U=10; // 1 unit = 10 m
+const fmt=n=>Math.round(n).toLocaleString('cs-CZ');
+let D,N,HG,WU,HU,MX,MZ;
+const Y=h=>(h-BASE)*EX/U;
+function ground(x,z){
+ let gx=x/WU*(N-1),gz=z/HU*(N-1);
+ gx=Math.max(0,Math.min(N-1.001,gx));gz=Math.max(0,Math.min(N-1.001,gz));
+ const i=Math.floor(gx),j=Math.floor(gz),fx=gx-i,fz=gz-j;
+ const a=HG[j*N+i],b=HG[j*N+i+1],c=HG[(j+1)*N+i],d=HG[(j+1)*N+i+1];
+ return a+(b-a)*fx+(c-a)*fz+(a-b-c+d)*fx*fz;
+}
+const elev=(x,z)=>ground(x,z)*U/EX+BASE;
+const toLL=(x,z)=>[D.lat1-z*U/MZ,D.lon0+x*U/MX];
+const toXZ=(lat,lon)=>[(lon-D.lon0)*MX/U,(D.lat1-lat)*MZ/U];
+
+async function getJSON(u,label){
+ loading.textContent=label;
+ const r=await fetch(u);if(!r.ok)throw new Error(u);return r.json();
+}
+
+async function start(){
+ if(!window.THREE||!THREE.OrbitControls){loading.textContent='3D knihovnu se nepodařilo načíst. Zkus stránku obnovit.';return}
+ D=await getJSON('dem.json','Načítám výškový model…');
+ const F=await getJSON('features.json','Načítám sjezdovky a lanovky…');
+ N=D.n;WU=D.w/U;HU=D.h/U;MX=D.w/(D.lon1-D.lon0);MZ=D.h/(D.lat1-D.lat0);
+ const raw=Uint8Array.from(atob(D.d),c=>c.charCodeAt(0));
+ const dv=new DataView(raw.buffer);HG=new Float32Array(N*N);
+ for(let i=0;i<N*N;i++)HG[i]=Y(dv.getUint16(i*2,true)/10+D.min);
+ loading.textContent='Načítám letecké snímky…';
+ init(F);
+}
+
+function init(F){
+ const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
+ renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setClearColor(0,0);
+ wrap.insertBefore(renderer.domElement,labels);
+ const scene=new THREE.Scene();scene.fog=new THREE.Fog(0xd9e7f4,2600,5200);
+ const camera=new THREE.PerspectiveCamera(40,1,1,8000);
+ const controls=new THREE.OrbitControls(camera,renderer.domElement);
+ controls.enableDamping=true;controls.dampingFactor=.08;controls.screenSpacePanning=false;
+ controls.maxPolarAngle=1.38;controls.minDistance=25;controls.maxDistance=2600;
+ const hemi=new THREE.HemisphereLight(0xeef4ff,0x6b7480,.85);scene.add(hemi);
+ const sun=new THREE.DirectionalLight(0xfff3df,.45);sun.position.set(300,380,900);scene.add(sun);
+
+ // terrain
+ const geo=new THREE.PlaneGeometry(WU,HU,N-1,N-1);geo.rotateX(-Math.PI/2);geo.translate(WU/2,0,HU/2);
+ const pos=geo.attributes.position;
+ for(let i=0;i<pos.count;i++)pos.setY(i,HG[i]);
+ geo.computeVertexNormals();
+ const mat=new THREE.MeshLambertMaterial({color:0xffffff});
+ const terrain=new THREE.Mesh(geo,mat);scene.add(terrain);
+ const tl=new THREE.TextureLoader(),aniso=renderer.capabilities.getMaxAnisotropy();
+ const tex={};
+ function loadTex(k,cb){if(tex[k])return cb(tex[k]);tl.load(k+'.jpg',t=>{t.anisotropy=aniso;tex[k]=t;cb(t)},undefined,()=>{loading.textContent='Snímek se nepodařilo načíst.'})}
+ // classic map look: snow, forest, rock as vertex colours + trees
+ const FG=Uint8Array.from(atob(D.f),c=>c.charCodeAt(0));
+ const nor=geo.attributes.normal,col=new Float32Array(pos.count*3);
+ const snow=[.95,.97,1],forC=[.24,.34,.28],rock=[.5,.52,.56];
+ for(let i=0;i<pos.count;i++){
+  const f=FG[i]/255,ny=nor.getY(i);let c=snow.slice();
+  const k=Math.min(1,Math.max(0,(f-.25)*2.2))*.75;for(let q=0;q<3;q++)c[q]+=(forC[q]-c[q])*k;
+  const r=Math.min(1,Math.max(0,(.86-ny)/.25))*.85*(1-k);for(let q=0;q<3;q++)c[q]+=(rock[q]-c[q])*r;
+  col.set(c,i*3);
+ }
+ geo.setAttribute('color',new THREE.BufferAttribute(col,3));
+ const mapMat=new THREE.MeshLambertMaterial({vertexColors:true});
+ let seed=7;const rnd=()=>{seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+ const fAt=(x,z)=>{const i=Math.round(x/WU*(N-1)),j=Math.round(z/HU*(N-1));return FG[Math.max(0,Math.min(N-1,j))*N+Math.max(0,Math.min(N-1,i))]/255};
+ const tp=[];
+ for(let t=0;t<40000&&tp.length<9000;t++){const x=rnd()*WU,z=rnd()*HU;if(rnd()<fAt(x,z)*1.4-.35)tp.push([x,z])}
+ const treeG=new THREE.ConeGeometry(1.1,4.2,6);treeG.translate(0,2.1,0);
+ const trees=new THREE.InstancedMesh(treeG,new THREE.MeshLambertMaterial({color:0x2d4a39}),tp.length);
+ const o3=new THREE.Object3D();
+ tp.forEach(([x,z],i)=>{o3.position.set(x,ground(x,z)-.2,z);const s=.7+rnd()*.7;o3.scale.set(s,s,s);o3.updateMatrix();trees.setMatrixAt(i,o3.matrix)});
+ trees.visible=false;scene.add(trees);
+ const MODES=['Snímky','Zima','Mapa'];let mode=0;
+ function setMode(m){
+  mode=m;
+  trees.visible=m===2;
+  if(m===2){terrain.material=mapMat;sun.intensity=.95;hemi.intensity=.7;loading.remove?.();return}
+  terrain.material=mat;
+  loadTex(m===1?'winter':'ortho',t=>{mat.map=t;mat.needsUpdate=true;sun.intensity=m?.95:.45;hemi.intensity=m?.7:.85;loading.remove?.()});
+ }
+
+ // sides
+ const sp=[],si=[];
+ const edge=idx=>{const b=sp.length/3;idx.forEach(i=>sp.push(pos.getX(i),pos.getY(i),pos.getZ(i),pos.getX(i),-20,pos.getZ(i)));for(let k=0;k<idx.length-1;k++){const v=b+k*2;si.push(v,v+1,v+2,v+1,v+3,v+2)}};
+ const rng=f=>Array.from({length:N},(_,k)=>f(k));
+ edge(rng(k=>k));edge(rng(k=>(N-1)*N+k));edge(rng(k=>k*N));edge(rng(k=>k*N+N-1));
+ const sg=new THREE.BufferGeometry();sg.setAttribute('position',new THREE.Float32BufferAttribute(sp,3));sg.setIndex(si);
+ scene.add(new THREE.Mesh(sg,new THREE.MeshBasicMaterial({color:0x56606b,side:THREE.DoubleSide})));
+
+ // helpers
+ const resample=(p,step)=>{const o=[];for(let i=0;i<p.length-1;i++){const [ax,az]=p[i],[bx,bz]=p[i+1],l=Math.hypot(bx-ax,bz-az),n=Math.max(1,Math.ceil(l/step));for(let k=0;k<n;k++)o.push({x:ax+(bx-ax)*k/n,z:az+(bz-az)*k/n})}const e=p[p.length-1];o.push({x:e[0],z:e[1]});return o};
+ const plen=p=>{let s=0;for(let i=1;i<p.length;i++)s+=Math.hypot(p[i][0]-p[i-1][0],p[i][1]-p[i-1][1]);return s*U};
+ function ribbon(pts,w,lift){
+  const n=pts.length,P=new Float32Array(n*6),I=[];
+  for(let i=0;i<n;i++){
+   const a=pts[Math.max(0,i-1)],b=pts[Math.min(n-1,i+1)];
+   let tx=b.x-a.x,tz=b.z-a.z;const l=Math.hypot(tx,tz)||1;tx/=l;tz/=l;
+   const px=-tz*w/2,pz=tx*w/2,gc=ground(pts[i].x,pts[i].z);
+   for(let s=0;s<2;s++){const g=s?-1:1,x=pts[i].x+px*g,z=pts[i].z+pz*g;P.set([x,Math.max(ground(x,z),gc)+lift,z],i*6+s*3)}
+   if(i<n-1){const v=i*2;I.push(v,v+1,v+2,v+1,v+3,v+2)}
+  }
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(P,3));g.setIndex(I);return g;
+ }
+ const bmat=(c,o,f)=>new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:o,side:THREE.DoubleSide,depthWrite:false,polygonOffset:true,polygonOffsetFactor:f,polygonOffsetUnits:f*2});
+ const pickMat=new THREE.MeshBasicMaterial({visible:false,side:THREE.DoubleSide});
+ const items=[],pick=[],groups={b:[],r:[],k:[],f:[],n:[],chair:[],drag:[]};
+
+ // pistes and trails
+ const toU=a=>a.map(q=>[q[0]/U,q[1]/U]);
+ [F.pistes,F.nordic,F.lifts].forEach(arr=>arr.forEach(o=>o.p=toU(o.p)));
+ F.labels.forEach(l=>l.p=[l.p[0]/U,l.p[1]/U]);
+ F.labels=F.labels.filter(l=>!/see$/.test(l.n));
+ const lines=[...F.pistes.map(p=>({...p,kind:'piste'})),...F.nordic.map(p=>({...p,c:'n',kind:'nordic'}))];
+ for(const p of lines){
+  const pts=resample(p.p,1.2);
+  const grp=new THREE.Group(),w=p.c==='n'?1.6:2.4;
+  const em=bmat(0xffffff,.85,-2),cm=bmat(COL[p.c],1,-4);
+  grp.add(new THREE.Mesh(ribbon(pts,w+1.4,.5),em),new THREE.Mesh(ribbon(pts,w,.6),cm));
+  const pk=new THREE.Mesh(ribbon(pts,12,1),pickMat);grp.add(pk);
+  scene.add(grp);
+  const m=pts[Math.floor(pts.length/2)];
+  const it={...p,grp,mats:[cm,em],len:plen(p.p),center:new THREE.Vector3(m.x,ground(m.x,m.z)+1,m.z)};
+  pk.userData.it=it;pick.push(pk);items.push(it);groups[p.c].push(it);
+  if(p.c==='n')grp.visible=false;
+ }
+
+ // lifts
+ const carriers=[];
+ const towerG=new THREE.CylinderGeometry(.25,.35,1,6);towerG.translate(0,.5,0);
+ const towerM=new THREE.MeshLambertMaterial({color:0x3a3f45});
+ const stG=new THREE.BoxGeometry(4,3,3.5);stG.translate(0,1.5,0);
+ const stM=new THREE.MeshLambertMaterial({color:0x8a6a50});
+ const chairG=new THREE.BoxGeometry(1.8,.5,.9),cabG=new THREE.BoxGeometry(1.4,1.6,1.4);
+ const chairM=new THREE.MeshLambertMaterial({color:0x22262b}),cabM=new THREE.MeshLambertMaterial({color:0xc8102e});
+ for(const L of F.lifts){
+  const [kname,grpName,th]=LIFT[L.t]||LIFT.drag_lift;
+  let raw=L.p.map(q=>[q[0],q[1]]);
+  if(L.t==='chair_lift'||L.t==='gondola'){ // add towers on long spans
+   const o=[raw[0]];for(let i=1;i<raw.length;i++){const a=raw[i-1],b=raw[i],l=Math.hypot(b[0]-a[0],b[1]-a[1]),n=Math.ceil(l/22);for(let k=1;k<=n;k++)o.push([a[0]+(b[0]-a[0])*k/n,a[1]+(b[1]-a[1])*k/n])}raw=o;
+  }
+  const grp=new THREE.Group();
+  const path=raw.map(([x,z])=>new THREE.Vector3(x,ground(x,z)+th,z));
+  raw.forEach(([x,z],i)=>{
+   const g=ground(x,z);
+   if(i===0||i===raw.length-1){if(grpName==='chair'){const st=new THREE.Mesh(stG,stM);st.position.set(x,g,z);const b=raw[i?i-1:1];st.rotation.y=Math.atan2(b[0]-x,b[1]-z);grp.add(st)}}
+   else if(th>1){const tw=new THREE.Mesh(towerG,towerM);tw.scale.y=th;tw.position.set(x,g,z);grp.add(tw)}
+  });
+  const a=raw[0],b=raw[raw.length-1];let px=-(b[1]-a[1]),pz=b[0]-a[0];const pl=Math.hypot(px,pz)||1;px/=pl;pz/=pl;
+  const off=grpName==='chair'?.9:0,sides=off?[1,-1]:[0];
+  const cm=new THREE.MeshBasicMaterial({color:grpName==='chair'?0x1e2226:0x4a525c,transparent:true});
+  const lens=[0];for(let i=1;i<path.length;i++)lens.push(lens[i-1]+path[i].distanceTo(path[i-1]));
+  const total=lens[lens.length-1];
+  for(const sd of sides){
+   const cp=new THREE.CurvePath();
+   const op=path.map(v=>new THREE.Vector3(v.x+px*off*sd,v.y,v.z+pz*off*sd));
+   for(let i=1;i<op.length;i++)cp.add(new THREE.LineCurve3(op[i-1],op[i]));
+   grp.add(new THREE.Mesh(new THREE.TubeGeometry(cp,op.length*3,grpName==='chair'?.3:.28,4,false),cm));
+  }
+  if(grpName==='chair'){
+   const gon=L.t==='gondola',n=Math.max(5,Math.round(total/(gon?9:6)));
+   for(const sd of sides)for(let i=0;i<n;i++){const m=new THREE.Mesh(gon?cabG:chairG,gon?cabM:chairM);grp.add(m);carriers.push({m,u:i/n,sd,path,lens,total,ox:px*off*sd,oz:pz*off*sd,hang:gon?1.6:.9})}
+  }
+  const cp=new THREE.CurvePath();for(let i=1;i<path.length;i++)cp.add(new THREE.LineCurve3(path[i-1],path[i]));
+  const pk=new THREE.Mesh(new THREE.TubeGeometry(cp,path.length*2,5,5,false),pickMat);grp.add(pk);
+  scene.add(grp);
+  const e0=elev(a[0],a[1]),e1=elev(b[0],b[1]);
+  const occ=L.o&&L.t==='chair_lift'?L.o+'sedačková lanovka':L.o&&L.t==='gondola'?L.o+'místná kabinová lanovka':kname;
+  const it={ends:[raw[0],raw[raw.length-1]],n:L.n||kname,kind:'lift',t:L.t,k:occ,grp,mats:[cm],len:plen(L.p),drop:Math.abs(e1-e0),top:Math.max(e0,e1),center:path[Math.floor(path.length/2)].clone()};
+  pk.userData.it=it;pick.push(pk);items.push(it);groups[grpName].push(it);
+ }
+
+ // labels
+ const lbls=F.labels.map(l=>{const el=document.createElement('div');el.className='lbl'+(l.pk?' pk':'');el.textContent=l.n;if(l.e){const s=document.createElement('small');s.textContent=fmt(+l.e)+' m';el.append(s)}labels.append(el);const x=l.p[0],z=l.p[1];return{el,v:new THREE.Vector3(x,ground(x,z)+(l.pk?3:5),z)}});
+ const sel=document.createElement('div');sel.className='lbl sel pk';sel.style.display='none';labels.append(sel);
+ // roads, parking, bus stops
+ const ROADC={p:[0xf5d000,1.8],a:[0xf5d000,1.7],s:[0x8f969e,1.3],m:[0x9aa1a9,1],r:[0xaab0b7,.7]};
+ const roadG=new THREE.Group();scene.add(roadG);
+ const roadEdge=bmat(0x4b525a,.9,-1);
+ for(const r of F.roads||[]){
+  const pts=resample(r.p.map(q=>[q[0]/U,q[1]/U]),1.5);const [c,w]=ROADC[r.c]||ROADC.m;
+  if(r.c!=='r')roadG.add(new THREE.Mesh(ribbon(pts,w+.6,.35),roadEdge));
+  roadG.add(new THREE.Mesh(ribbon(pts,w,.45),bmat(c,1,-1.5)));
+ }
+ const nearestLift=(x,z)=>{let best=null,bd=1e9;for(const it of items)if(it.kind==='lift'&&it.ends){for(const e of it.ends){const d=Math.hypot(e[0]-x,e[1]-z);if(d<bd){bd=d;best=it}}}return bd*U<700?`Nejbližší lanovka nebo vlek: ${best.n} (asi ${fmt(Math.round(bd*U/10)*10)} m)`:''};
+ const badges=[];
+ const badge=(cls,txt,x,z,always,onTap)=>{const el=document.createElement('button');el.className='bdg '+cls;el.textContent=txt;el.addEventListener('click',onTap);labels.append(el);const b={el,v:new THREE.Vector3(x,ground(x,z)+2,z),always,grp:cls};badges.push(b);return b};
+ for(const p of F.parking||[]){
+  const x=p.p[0]/U,z=p.p[1]/U,big=p.a>1500||!!p.n;
+  badge('park','P',x,z,big,()=>{
+   cur=null;sel.style.display='none';dim(null);
+   const bits=[p.fee==='yes'?'placené':p.fee==='no'?'zdarma':null,p.cap?`${p.cap} míst`:p.a?`plocha asi ${fmt(Math.round(p.a/100)*100)} m²`:null].filter(Boolean).join(' · ');
+   show(p.n||'Parkoviště','#1a5fb4',bits||'Parkoviště',nearestLift(x,z));
+  });
+ }
+ const busSvg='';
+ for(const s of F.stops||[]){
+  const x=s.p[0]/U,z=s.p[1]/U;
+  badge(s.ski?'bus ski':'bus','Bus',x,z,s.ski,()=>{
+   cur=null;sel.style.display='none';dim(null);
+   show(s.n,s.ski?'#e8590c':'#2f9e44',s.ski?'Zastávka skibusu':'Autobusová zastávka',(s.ski?'Skibus jezdí k lanovce Mittersteinbahn a na Tauplitzalm, se skipasem zdarma. ':'')+nearestLift(x,z));
+  });
+ }
+ const alp=(F.roads||[]).filter(r=>r.c==='a');
+ if(alp.length){const r=alp[Math.floor(alp.length/2)],q=r.p[Math.floor(r.p.length/2)];const el=document.createElement('div');el.className='lbl';el.textContent='Tauplitzalm-Alpenstraße';const s=document.createElement('small');s.textContent='mýtná';el.append(s);labels.append(el);lbls.push({el,v:new THREE.Vector3(q[0]/U,ground(q[0]/U,q[1]/U)+3,q[1]/U),road:1})}
+
+ // GPS pin
+ const pin=new THREE.Group();
+ const pinStem=new THREE.Mesh(new THREE.CylinderGeometry(.18,.18,7,6),new THREE.MeshBasicMaterial({color:0xd81b60}));pinStem.position.y=3.5;
+ const pinHead=new THREE.Mesh(new THREE.SphereGeometry(1.3,16,12),new THREE.MeshBasicMaterial({color:0xd81b60}));pinHead.position.y=7.5;
+ pin.add(pinStem,pinHead);pin.visible=false;scene.add(pin);
+
+ // camera
+ const home={t:new THREE.Vector3(470,95,360),dir:new THREE.Vector3(-.1,.62,.78).normalize()};
+ const homeDist=()=>{const a=camera.aspect;return Math.min(2400,620*(a<1?Math.min(1.9,.95/a):1))};
+ let tween=null;const ease=t=>t<.5?2*t*t:1-(-2*t+2)**2/2;
+ const go=(tt,tc,ms=750)=>{tween={t0:performance.now(),ms,ft:controls.target.clone(),fc:camera.position.clone(),tt,tc}};
+ const focusOn=(c,dmax)=>{const d=Math.min(camera.position.distanceTo(controls.target),dmax);const dir=camera.position.clone().sub(controls.target).normalize();go(c.clone(),c.clone().addScaledVector(dir,d))};
+ function resize(){const w=wrap.clientWidth,h=wrap.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}
+ const ro=new ResizeObserver(resize);ro.observe(wrap);resize();
+ controls.target.copy(home.t);camera.position.copy(home.t).addScaledVector(home.dir,homeDist());controls.update();
+ $('#reset').addEventListener('click',()=>{closeInfo();go(home.t.clone(),home.t.clone().addScaledVector(home.dir,homeDist()))});
+
+ // info card
+ const info=$('#info');let cur=null,gpsText='';
+ const llText=(la,lo)=>`${la.toFixed(5)}° N, ${lo.toFixed(5)}° E`;
+ function setGps(){
+  $('#iG').textContent='';pin.visible=false;return;
+  let x,z;
+  const [la,lo]=toLL(x,z);gpsText=`${la.toFixed(5)}, ${lo.toFixed(5)}`;
+  const s=document.createElement('span');s.textContent=`GPS ${llText(la,lo)} · ${fmt(elev(x,z))} m n. m.`;
+  const b=document.createElement('button');b.id='copy';b.textContent='Kopírovat';
+  b.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(gpsText);b.textContent='Zkopírováno'}catch{b.textContent='Nejde kopírovat'}});
+  g.append(s,b);
+  pin.position.set(x,ground(x,z),z);pin.visible=true;
+ }
+ function show(title,dotCss,meta,desc){
+  $('#iT').textContent=title;
+  const m=$('#iM');m.textContent='';
+  if(dotCss){const d=document.createElement('span');d.className='dot';d.style.background=dotCss;m.append(d)}
+  m.append(document.createTextNode(meta||''));
+  $('#iD').textContent=desc||'';
+  info.classList.add('on');
+ }
+ function dim(it){items.forEach(o=>{o.mats[0].opacity=!it||o===it?1:.25;if(o.mats[1])o.mats[1].opacity=!it||o===it?.85:.2})}
+ function openItem(it,x,z){
+  cur=it;
+  if(it.kind==='lift'){
+   const col=it.t==='gondola'?'#c8102e':LIFT[it.t]?.[1]==='chair'?'#22262b':'#59616b';
+   show(it.n,col,it.k,`Délka asi ${fmt(it.len)} m, převýšení asi ${fmt(it.drop)} m, horní stanice ${fmt(it.top)} m n. m.`);
+  }else if(it.kind==='nordic'){
+   show(it.n||'Běžecká trať',CSSC.n,'Běžecká trať',`Úsek asi ${fmt(it.len)} m.`);
+  }else{
+   show(it.n||(it.no?'Sjezdovka '+it.no:'Sjezdovka'),CSSC[it.c],[it.no?'č. '+it.no:null,DIFF[it.c]].filter(Boolean).join(' · '),`Tento úsek měří asi ${fmt(it.len)} m.`);
+  }
+  if(!statusOk&&statusMsg&&it.kind!=='nordic')$('#iD').textContent+=' '+statusMsg;
+  if(statusOk&&it.kind!=='nordic')$('#iD').textContent+=(it.closed?' Teď zavřeno.':' Podle areálu otevřeno.')+` Stav z ${statusAt.toLocaleTimeString('cs-CZ',{hour:'2-digit',minute:'2-digit'})}.`;
+  setGps(x,z);
+  sel.textContent=it.n||(it.no?'Sjezdovka '+it.no:'Sjezdovka');sel.style.display='';
+  dim(it);
+ }
+ function openPoint(x,z){
+  cur=null;sel.style.display='none';dim(null);
+  show('Vybrané místo',null,'','');
+  setGps(x,z);
+ }
+ function closeInfo(){cur=null;info.classList.remove('on');sel.style.display='none';pin.visible=false;dim(null)}
+ $('#close').addEventListener('click',closeInfo);
+ addEventListener('keydown',e=>{if(e.key==='Escape')closeInfo()});
+ $('#about').addEventListener('click',()=>{
+  cur=null;sel.style.display='none';pin.visible=false;dim(null);setGps(null);
+  show('Zdroje dat',null,'Terén ve skutečném tvaru, převýšení zvýrazněné 1,3×','');
+  const d=$('#iD');d.textContent='';
+  [['Lesy podle leteckých snímků basemap.at, CC BY 4.0','https://basemap.at'],['Sjezdovky, lanovky, běžky a názvy: © přispěvatelé OpenStreetMap, ODbL','https://www.openstreetmap.org/copyright'],['Výškový model: Mapzen Terrain Tiles (AWS Open Data)','https://registry.opendata.aws/terrain-tiles/'],['Stav otevřených tratí: dietauplitz.com','https://www.dietauplitz.com/de/ski/geoeffnete-pisten-und-lifte.php']].forEach(([t,u])=>{const a=document.createElement('a');a.href=u;a.textContent=t;a.target='_blank';a.rel='noopener';d.append(a,document.createElement('br'))});
+  d.append('Délky a výšky jsou spočítané z těchto dat a jsou přibližné. Rozmístění lesů je odvozené z leteckých snímků.');
+ });
+
+ // picking
+ const ray=new THREE.Raycaster(),ptr=new THREE.Vector2();let down=null;
+ renderer.domElement.addEventListener('pointerdown',e=>{down=[e.clientX,e.clientY]});
+ renderer.domElement.addEventListener('pointerup',e=>{
+  if(!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>8){down=null;return}down=null;
+  const r=renderer.domElement.getBoundingClientRect();
+  ptr.set((e.clientX-r.left)/r.width*2-1,-((e.clientY-r.top)/r.height)*2+1);
+  ray.setFromCamera(ptr,camera);
+  const th=null;
+  const hit=ray.intersectObjects(pick,false).find(h=>h.object.userData.it.grp.visible&&(!th||h.distance<th.distance+15));
+  const p=hit?hit.point:th?.point;
+  if(hit)openItem(hit.object.userData.it,p.x,p.z);
+  else closeInfo();
+ });
+
+ // filters + open/closed status
+ const chipOn={b:true,r:true,k:true,f:true,chair:true,drag:true,n:false};
+ let onlyOpen=true,statusOk=false,statusAt=null,statusMsg='';
+ const STATUS_URL='https://raw.githubusercontent.com/abcmedabc/abc/data-tauplitz/tauplitz-status.json';
+ function applyVis(){
+  for(const [g,list] of Object.entries(groups))for(const it of list){
+   const vis=chipOn[g]&&!(onlyOpen&&it.closed);it.grp.visible=vis;if(!vis&&cur===it)closeInfo();
+  }
+ }
+ const xOn={roads:true,park:true,bus:true};
+ document.querySelectorAll('.chip[data-x]').forEach(b=>b.addEventListener('click',()=>{const on=b.getAttribute('aria-pressed')!=='true';b.setAttribute('aria-pressed',on);xOn[b.dataset.x]=on;roadG.visible=xOn.roads}));
+ document.querySelectorAll('.chip[data-g]').forEach(b=>b.addEventListener('click',()=>{
+  const on=b.getAttribute('aria-pressed')!=='true';b.setAttribute('aria-pressed',on);chipOn[b.dataset.g]=on;applyVis();
+ }));
+ const openB=$('#openB');
+ openB.addEventListener('click',()=>{onlyOpen=!onlyOpen;openB.setAttribute('aria-pressed',onlyOpen);applyVis()});
+ const norm=s=>(s||'').toLowerCase().replace(/ß/g,'ss').replace(/ä/g,'a').replace(/ö/g,'o').replace(/ü/g,'u');
+ const liftKey=s=>{let t=norm(s).replace(/\b(bergbahn|sesselbahn|gondelbahn|seilbahn)\b/g,' ');const rm=t.match(/\b(i{1,3}|iv)\s*$/);const roman=rm?rm[1]:'';t=t.replace(/\b(i{1,3}|iv)\s*$/,'').replace(/bahn\b/g,'').replace(/lift\b/g,'').replace(/[^a-z]/g,'');return{t,roman}};
+ const pisteKey=s=>{const m=norm(s).match(/^\s*(\d+[a-z]?)\s+(.*)$/);const name=(m?m[2]:norm(s)).replace(/pisten?|abfahrt|skiweg/g,'').replace(/[^a-z]/g,'');return{no:m?m[1]:null,name}};
+ async function loadStatus(){
+  let L=[],Pst=[],upd=null;
+  try{
+   const r=await fetch(STATUS_URL+'?t='+Math.floor(Date.now()/120000),{cache:'no-store'});if(!r.ok)throw 0;
+   const j=await r.json();L=j.lifts.map(o=>({nm:o.n,open:o.open}));Pst=j.pistes.map(o=>({nm:o.n,open:o.open}));upd=new Date(j.updated);
+  }catch{
+   try{const r=await fetch('status',{cache:'no-store'});if(!r.ok)throw 0;const html=await r.text();
+    const doc=new DOMParser().parseFromString(html,'text/html');
+    doc.querySelectorAll('tr').forEach(tr=>{const st=tr.querySelector('td.status span');const nm=tr.querySelector('td.name')?.textContent?.trim();if(!st||!nm)return;const open=st.classList.contains('open'),closed=st.classList.contains('closed');if(!open&&!closed)return;(/lifte-tabelle/.test(tr.className)?L:Pst).push({nm,open})});
+    upd=new Date();
+   }catch{}
+  }
+  const fail=msg=>{statusOk=false;statusMsg=msg;[...groups.chair,...groups.drag,...groups.b,...groups.r,...groups.k,...groups.f].forEach(it=>it.closed=false);openB.title=msg;applyVis()};
+  if(!L.length&&!Pst.length)return fail('Stav tratí se nepodařilo načíst, ukazuji vše.');
+  if(Date.now()-upd>4*3600e3)return fail('Stav tratí je starší než 4 hodiny, ukazuji vše.');
+  if(L.every(o=>!o.open))return fail('Areál má teď všechno zavřeno, ukazuji vše.');
+  for(const it of groups.chair.concat(groups.drag)){
+   const k=liftKey(it.n);if(!k.t)continue;
+   const m=L.filter(o=>{const q=liftKey(o.nm);return q.t&&(q.t.includes(k.t)||k.t.includes(q.t))&&(!q.roman||q.roman===k.roman)});
+   it.closed=m.length>0&&m.every(o=>!o.open);
+  }
+  for(const it of [...groups.b,...groups.r,...groups.k,...groups.f]){
+   const nm=pisteKey(it.n||'').name,no=it.no?norm(it.no):null;
+   const m=Pst.filter(o=>{const q=pisteKey(o.nm);return (no&&q.no===no)||(nm.length>3&&q.name.length>3&&(q.name.includes(nm)||nm.includes(q.name)))});
+   it.closed=m.length>0&&m.every(o=>!o.open);
+  }
+  statusOk=true;statusMsg='';statusAt=upd;
+  const nL=L.filter(o=>!o.open).length,nP=Pst.filter(o=>!o.open).length;
+  openB.title=`Zavřeno: ${nL} lanovek a vleků, ${nP} sjezdovek`;
+  applyVis();
+ }
+ loadStatus();setInterval(loadStatus,15*60*1000);
+
+ // ---- track analysis shared by GPX and live GPS ----
+ const segD=(px,pz,a,b)=>{const dx=b[0]-a[0],dz=b[1]-a[1],l=dx*dx+dz*dz||1;let t=((px-a[0])*dx+(pz-a[1])*dz)/l;t=Math.max(0,Math.min(1,t));return Math.hypot(px-a[0]-dx*t,pz-a[1]-dz*t)};
+ const mkP=([la,lo,t,e])=>{const [x,z]=toXZ(la,lo),inn=x>=0&&x<=WU&&z>=0&&z<=HU;let near=false;
+  if(inn)for(const L of F.lifts){for(let k=1;k<L.p.length&&!near;k++)if(segD(x,z,L.p[k-1],L.p[k])<3.5)near=true;if(near)break}
+  return{x,z,inn,near,E:inn?elev(x,z):e}};
+ const hd=(p,q)=>{const dy=(q[0]-p[0])*111195,dx=(q[1]-p[1])*111195*Math.cos(p[0]*Math.PI/180);return Math.hypot(dx,dy)};
+ function analyze(ll,P,live){
+  const n=ll.length,lift=new Array(n).fill(false);
+  for(let i=1;i<n;i++){const e1=P[Math.min(n-1,live?i:i+2)].E,e0=P[Math.max(0,i-(live?5:3))].E;lift[i]=P[i-1].near&&P[i].near&&isFinite(e1-e0)&&e1-e0>2}
+  let dist=0,liftD=0,down=0,maxV=0,maxI=-1,moveT=0,moveD=0;
+  for(let i=1;i<n;i++){const d=hd(ll[i-1],ll[i]);if(lift[i]){liftD+=d;continue}dist+=d;const de=P[i].E-P[i-1].E;if(de<0&&de>-80)down-=de;const dt=(ll[i][2]-ll[i-1][2])/1000;if(dt>0&&dt<60&&d/dt>0.5){moveT+=dt;moveD+=d}}
+  for(let i=0,j=0;i<n;i++){
+   while(j<i&&ll[i][2]-ll[j+1][2]>=5000)j++;
+   const dt=(ll[i][2]-ll[j][2])/1000;if(!(dt>=5&&dt<30))continue;
+   let d=0,bad=false;for(let k=j+1;k<=i;k++){if(lift[k]){bad=true;break}d+=hd(ll[k-1],ll[k])}
+   if(bad)continue;
+   const v=d/dt*3.6;if(v<160&&v>maxV){maxV=v;maxI=Math.round((i+j)/2)}
+  }
+  return{lift,dist,liftD,down,maxV,maxI,moveT,moveD};
+ }
+ const tm=bmat(0x8e24aa,1,-6),te=bmat(0xffffff,.9,-5),tl2=bmat(0x8a929c,1,-6);
+ const dotM=c=>new THREE.Mesh(new THREE.SphereGeometry(1.8,14,10),new THREE.MeshBasicMaterial({color:c}));
+ function drawTrack(P,lift){
+  const g=new THREE.Group();let run=[],runLift=null;
+  const flush=()=>{if(run.length>1){const pts=resample(run,1);g.add(new THREE.Mesh(ribbon(pts,3.4,.9),te),new THREE.Mesh(ribbon(pts,2.2,1),runLift?tl2:tm))}run=[]};
+  for(let i=0;i<P.length;i++){
+   if(!P[i].inn){flush();continue}
+   const lf=i>0&&lift[i];
+   if(run.length&&lf!==runLift){const lp=run[run.length-1];flush();run.push(lp)}
+   runLift=lf;run.push([P[i].x,P[i].z]);
+  }
+  flush();return g;
+ }
+ const km=v=>v.toLocaleString('cs-CZ',{maximumFractionDigits:1});
+ const maxLbl=document.createElement('div');maxLbl.className='lbl pk';maxLbl.style.background='#ffb703';maxLbl.style.display='none';labels.append(maxLbl);const maxPos=new THREE.Vector3();
+ function markMax(g,ll,a){
+  if(a.maxI<0)return;const [x,z]=toXZ(ll[a.maxI][0],ll[a.maxI][1]);if(!(x>=0&&x<=WU&&z>=0&&z<=HU))return;
+  const m=dotM(0xffb703);m.scale.setScalar(1.3);m.position.set(x,ground(x,z)+2,z);g.add(m);
+  maxLbl.textContent='max '+Math.round(a.maxV)+' km/h';maxLbl.style.display='';maxPos.set(x,ground(x,z)+3,z);
+ }
+
+ // ---- GPX import ----
+ let track=null;
+ $('#gpxB').addEventListener('click',()=>$('#gpx').click());
+ $('#gpx').addEventListener('change',async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;
+  let doc;try{doc=new DOMParser().parseFromString(await f.text(),'application/xml')}catch{doc=null}
+  const nodes=doc?[...doc.querySelectorAll('trkpt,rtept')]:[];
+  const ll=(nodes.length?nodes:doc?[...doc.querySelectorAll('wpt')]:[]).map(n=>{const t=n.querySelector('time')?.textContent,e=n.querySelector('ele')?.textContent;return[+n.getAttribute('lat'),+n.getAttribute('lon'),t?Date.parse(t):NaN,e!=null?+e:NaN]}).filter(([a,b])=>isFinite(a)&&isFinite(b));
+  if(track){scene.remove(track);track=null}maxLbl.style.display='none';
+  if(!ll.length){show('GPX stopa',null,'','V souboru jsem nenašel žádné body.');return}
+  const P=ll.map(mkP),inside=P.filter(p=>p.inn);
+  if(inside.length<2){show('GPX stopa',null,'','Stopa leží mimo území mapy.');return}
+  const a=analyze(ll,P,false);
+  track=drawTrack(P,a.lift);
+  const s0=inside[0],s1=inside[inside.length-1];
+  const d0=dotM(0x1f9d55);d0.position.set(s0.x,ground(s0.x,s0.z)+1.5,s0.z);const d1=dotM(0xd81b60);d1.position.set(s1.x,ground(s1.x,s1.z)+1.5,s1.z);track.add(d0,d1);
+  markMax(track,ll,a);scene.add(track);
+  let mn=[1e9,1e9],mx=[-1e9,-1e9];inside.forEach(p=>{mn=[Math.min(mn[0],p.x),Math.min(mn[1],p.z)];mx=[Math.max(mx[0],p.x),Math.max(mx[1],p.z)]});
+  const c=new THREE.Vector3((mn[0]+mx[0])/2,0,(mn[1]+mx[1])/2);c.y=ground(c.x,c.z);
+  const dir=camera.position.clone().sub(controls.target).normalize();
+  follow=false;go(c.clone(),c.clone().addScaledVector(dir,Math.max(150,Math.max(mx[0]-mn[0],mx[1]-mn[1])*1.6)));
+  const nm=doc.querySelector('trk>name,rte>name,metadata>name')?.textContent?.trim();
+  cur=null;sel.style.display='none';dim(null);
+  const st=[`${km(a.dist/1000)} km na lyžích`];
+  if(a.maxI>=0)st.push(`max ${Math.round(a.maxV)} km/h`);
+  if(a.moveT>60)st.push(`průměr ${Math.round(a.moveD/a.moveT*3.6)} km/h v pohybu`);
+  if(a.down>0)st.push(`${fmt(a.down)} m sjeto`);
+  show(nm||f.name,'#8e24aa','GPX stopa · '+st.join(' · '),(a.liftD>50?`Jízdy na lanovkách a vlecích (${km(a.liftD/1000)} km, šedě) se nepočítají. `:'')+(a.maxI<0?'Stopa nemá časy, rychlost nejde spočítat. ':'Žlutá tečka je místo nejvyšší rychlosti. ')+(inside.length<P.length?'Část stopy leží mimo území mapy.':'Zelená tečka je začátek, růžová konec.'));
+ });
+
+ // ---- live GPS ----
+ const day=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+ const KEY=()=>'tauplitz-den-'+day();
+ let LL=[],LP=[],liveA=null,liveTrack=null,watch=null,follow=false,me=null,curV=0,lastDraw=0,wake=null;
+ try{LL=JSON.parse(localStorage.getItem(KEY())||'[]');LP=LL.map(mkP)}catch{LL=[];LP=[]}
+ const meG=new THREE.Group();
+ const meDot=new THREE.Mesh(new THREE.SphereGeometry(1.6,18,12),new THREE.MeshBasicMaterial({color:0x1a73e8}));meDot.position.y=2.2;
+ const meRing=new THREE.Mesh(new THREE.RingGeometry(1.7,2.4,28),new THREE.MeshBasicMaterial({color:0xffffff,side:THREE.DoubleSide}));meRing.rotation.x=-Math.PI/2;meRing.position.y=.6;
+ const acc=new THREE.Mesh(new THREE.CircleGeometry(1,40),new THREE.MeshBasicMaterial({color:0x1a73e8,transparent:true,opacity:.18,depthWrite:false,side:THREE.DoubleSide}));acc.rotation.x=-Math.PI/2;acc.position.y=.5;
+ const stem=new THREE.Mesh(new THREE.CylinderGeometry(.15,.15,2.2,6),new THREE.MeshBasicMaterial({color:0x1a73e8}));stem.position.y=1.1;
+ meG.add(acc,meRing,stem,meDot);meG.visible=false;scene.add(meG);
+ const panel=$('#speed'),gpsB=$('#gpsB');
+ function refreshLive(force){
+  liveA=LL.length>1?analyze(LL,LP,true):null;
+  const now=performance.now();
+  if(force||now-lastDraw>8000){lastDraw=now;if(liveTrack)scene.remove(liveTrack);maxLbl.style.display='none';liveTrack=LL.length>1?drawTrack(LP,liveA.lift):null;if(liveTrack){markMax(liveTrack,LL,liveA);scene.add(liveTrack)}}
+  $('#sMax').textContent=liveA&&liveA.maxI>=0?Math.round(liveA.maxV):'–';
+  $('#sKm').textContent=liveA?km(liveA.dist/1000):'0';
+  $('#sDown').textContent=liveA?fmt(liveA.down):'0';
+  $('#sLift').textContent=liveA&&liveA.liftD>50?`${km(liveA.liftD/1000)} km lanovkami nezapočítáno`:'';
+ }
+ function onPos(p){
+  const c=p.coords,t=p.timestamp||Date.now();
+  const pt=[+c.latitude.toFixed(6),+c.longitude.toFixed(6),t,c.altitude!=null?Math.round(c.altitude):NaN];
+  const [x,z]=toXZ(pt[0],pt[1]),inn=x>=0&&x<=WU&&z>=0&&z<=HU;
+  me={x,z,inn};
+  $('#sNote').textContent=inn?(c.accuracy>40?`Slabý signál GPS (±${Math.round(c.accuracy)} m)`:''):'Jsi mimo území mapy, statistiky se počítají dál.';
+  if(inn){meG.visible=true;meG.position.set(x,ground(x,z),z);const r=Math.max(2,Math.min(30,c.accuracy/U));acc.scale.set(r,r,r)}else meG.visible=false;
+  const prev=LL[LL.length-1];
+  let v=c.speed!=null&&c.speed>=0?c.speed*3.6:null;
+  if(v==null&&prev){const dt=(t-prev[2])/1000;if(dt>0)v=hd(prev,pt)/dt*3.6}
+  curV=v||0;
+  const liftNow=liveA&&liveA.lift[liveA.lift.length-1];
+  $('#sNow').textContent=Math.round(curV);
+  $('#sMode').textContent=liftNow?'na lanovce nebo vleku':'km/h';
+  if(c.accuracy<=40&&(!prev||t-prev[2]>=2000)&&(!prev||hd(prev,pt)>=3||t-prev[2]>=30000)){
+   LL.push(pt);LP.push(mkP(pt));
+   try{localStorage.setItem(KEY(),JSON.stringify(LL))}catch{}
+   refreshLive(false);
+  }
+ }
+ function onErr(e){
+  $('#sNote').textContent=e.code===1?'Poloha není povolená. Povol ji v nastavení prohlížeče pro tuto stránku.':'Polohu se zatím nedaří zjistit, zkouším dál.';
+ }
+ async function lockScreen(){try{wake=await navigator.wakeLock?.request('screen')}catch{wake=null}}
+ document.addEventListener('visibilitychange',()=>{if(watch!=null&&document.visibilityState==='visible')lockScreen()});
+ function startGps(){
+  if(!('geolocation' in navigator)){show('GPS',null,'','Tento prohlížeč polohu nepodporuje.');return}
+  panel.classList.add('on');gpsB.classList.add('pri');gpsB.textContent='Sledovat';
+  if(watch==null){watch=navigator.geolocation.watchPosition(onPos,onErr,{enableHighAccuracy:true,maximumAge:1000,timeout:20000});lockScreen();$('#sNote').textContent='Hledám signál GPS…'}
+  follow=true;
+  if(me&&me.inn){const tt=new THREE.Vector3(me.x,ground(me.x,me.z),me.z);const dir=camera.position.clone().sub(controls.target).normalize();go(tt,tt.clone().addScaledVector(dir,Math.min(camera.position.distanceTo(controls.target),260)))}
+  refreshLive(true);
+ }
+ function stopGps(){
+  if(watch!=null)navigator.geolocation.clearWatch(watch);watch=null;follow=false;
+  try{wake?.release()}catch{}wake=null;
+  panel.classList.remove('on');gpsB.classList.remove('pri');gpsB.textContent='GPS';meG.visible=false;
+ }
+ gpsB.addEventListener('click',startGps);
+ $('#sStop').addEventListener('click',stopGps);
+ $('#sExport').addEventListener('click',()=>{
+  if(LL.length<2){$('#sNote').textContent='Zatím není co uložit.';return}
+  const x=s=>String(s).replace(/[<&>"]/g,c=>({'<':'&lt;','&':'&amp;','>':'&gt;','"':'&quot;'}[c]));
+  const g=`<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Tauplitz 3D" xmlns="http://www.topografix.com/GPX/1/1"><trk><name>${x('Tauplitz '+day())}</name><trkseg>\n`+LL.map(p=>`<trkpt lat="${p[0]}" lon="${p[1]}">${isFinite(p[3])?`<ele>${p[3]}</ele>`:''}<time>${new Date(p[2]).toISOString()}</time></trkpt>`).join('\n')+'\n</trkseg></trk></gpx>';
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([g],{type:'application/gpx+xml'}));a.download=`tauplitz-${day()}.gpx`;document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000);
+ });
+ $('#sReset').addEventListener('click',()=>{
+  if(!$('#sReset').dataset.sure){$('#sReset').dataset.sure=1;$('#sReset').textContent='Opravdu smazat?';setTimeout(()=>{delete $('#sReset').dataset.sure;$('#sReset').textContent='Nový den'},4000);return}
+  delete $('#sReset').dataset.sure;$('#sReset').textContent='Nový den';
+  LL=[];LP=[];try{localStorage.removeItem(KEY())}catch{}refreshLive(true);
+ });
+ controls.addEventListener('start',()=>{follow=false});
+ if(LL.length>1)refreshLive(true);
+
+ const hint=$('#hint');controls.addEventListener('start',()=>{hint.style.opacity=0;tween=null});
+ setTimeout(()=>hint.style.opacity=0,9000);
+
+ const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+ const v=new THREE.Vector3();let last=performance.now();
+ const lim=(x,a,b)=>Math.max(a,Math.min(b,x));
+ const placeCarrier=c=>{const d=(c.sd<0?1-c.u:c.u)*c.total;let i=1;while(i<c.lens.length-1&&c.lens[i]<d)i++;const a=c.path[i-1],b=c.path[i],t=(d-c.lens[i-1])/((c.lens[i]-c.lens[i-1])||1);c.m.position.set(a.x+(b.x-a.x)*t+c.ox,a.y+(b.y-a.y)*t-c.hang,a.z+(b.z-a.z)*t+c.oz);c.m.rotation.y=Math.atan2(b.x-a.x,b.z-a.z)};
+ carriers.forEach(placeCarrier);
+ function loop(now){
+  const dt=Math.min(.05,(now-last)/1000);last=now;
+  if(tween){const k=Math.min(1,(now-tween.t0)/tween.ms),e=ease(k);controls.target.lerpVectors(tween.ft,tween.tt,e);camera.position.lerpVectors(tween.fc,tween.tc,e);if(k>=1)tween=null}
+  controls.target.x=lim(controls.target.x,0,WU);controls.target.z=lim(controls.target.z,0,HU);controls.target.y=lim(controls.target.y,0,250);
+  controls.update();
+  if(!still)for(const c of carriers){c.u=(c.u+dt*2.5/c.total)%1;placeCarrier(c)}
+  const w=wrap.clientWidth,h=wrap.clientHeight;
+  const place=(el,p)=>{v.copy(p).project(camera);if(v.z>1||Math.abs(v.x)>1.1||Math.abs(v.y)>1.1){el.style.visibility='hidden';return}el.style.visibility='';el.style.transform=`translate(${(v.x+1)/2*w}px,${(1-v.y)/2*h}px) translate(-50%,calc(-100% - 6px))`};
+  lbls.forEach(l=>{if(l.road&&!xOn.roads){l.el.style.visibility='hidden';return}place(l.el,l.v)});
+  for(const b of badges){const g=b.grp.startsWith('park')?'park':'bus';if(!xOn[g]||(!b.always&&camera.position.distanceTo(b.v)>520)){b.el.style.visibility='hidden';continue}v.copy(b.v).project(camera);if(v.z>1||Math.abs(v.x)>1.05||Math.abs(v.y)>1.05){b.el.style.visibility='hidden';continue}b.el.style.visibility='';b.el.style.transform=`translate(${(v.x+1)/2*w}px,${(1-v.y)/2*h}px) translate(-50%,-50%)`}
+  if(cur)place(sel,cur.center);
+  if(maxLbl.style.display!=='none')place(maxLbl,maxPos);
+  if(follow&&me&&me.inn&&!tween){const tt=new THREE.Vector3(me.x,ground(me.x,me.z),me.z);const d=tt.clone().sub(controls.target).multiplyScalar(.08);controls.target.add(d);camera.position.add(d)}
+  renderer.render(scene,camera);
+  requestAnimationFrame(loop);
+ }
+ setMode(2);
+ requestAnimationFrame(loop);
+}
+
+if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+start().catch(err=>{console.error(err);loading.textContent='3D mapu se nepodařilo načíst. Zkus stránku obnovit.'});
+}
+</script>
+</body>
+</html>

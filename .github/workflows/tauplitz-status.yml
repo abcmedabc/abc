@@ -1,0 +1,39 @@
+name: Tauplitz stav sjezdovek
+# Every 15 minutes during the ski day (GitHub may skip or delay scheduled runs): read which lifts and pistes are
+# open on the resort's own page and publish them as one small JSON on the "data-tauplitz" branch.
+# tauplitz/ reads it via raw.githubusercontent.com.
+on:
+  schedule:
+    - cron: '4,19,34,49 6-16 * 1-4,11,12 *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: tauplitz-status
+  cancel-in-progress: true
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: tauplitz/tools
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Fetch status
+        run: |
+          mkdir out
+          python tauplitz/tools/tauplitz_status.py out/tauplitz-status.json
+      - name: Publish to data-tauplitz branch
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cd out
+          git init -q -b data-tauplitz
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add tauplitz-status.json
+          git commit -q -m "Tauplitz stav $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push -q -f "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" data-tauplitz
