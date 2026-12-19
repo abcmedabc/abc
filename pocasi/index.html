@@ -70,7 +70,7 @@ h2{font-family:var(--display);font-size:1.05rem;font-weight:700;margin:0}
 .skipanel{margin:8px 0 0;padding:12px;border-radius:14px;background:var(--card);border:1px solid var(--line)}
 .skitop{display:flex;gap:8px;align-items:center}
 .skitop select{flex:1;min-width:0;height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-weight:600;font-size:1.05rem;padding:0 10px}
-.skidays{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin-top:8px}
+.skidays{display:grid;grid-template-columns:1.3fr 1.3fr 1fr 1fr 1fr;gap:5px;margin-top:8px}
 .skidays button{height:40px;padding:0 2px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:.95rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .skidays button[aria-pressed="true"]{background:var(--ink);color:var(--card);font-weight:600}
 .skigrid{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1fr) minmax(0,1fr);gap:5px;margin-top:10px;align-items:stretch}
@@ -81,6 +81,11 @@ h2{font-family:var(--display);font-size:1.05rem;font-weight:700;margin:0}
 .skicell{border:0;border-radius:10px;padding:6px 4px;font:inherit;text-align:center;line-height:1.1;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:4px;flex-wrap:wrap;min-width:0}
 .skicell b{font-size:1.25rem;font-variant-numeric:tabular-nums}
 .skicell .ico{width:34px;height:34px;flex:none}
+.skicell .ico.u1{-webkit-mask:radial-gradient(circle closest-side,#000 100%,transparent 125%) 0 0/3px 3px;mask:radial-gradient(circle closest-side,#000 100%,transparent 125%) 0 0/3px 3px}
+.skicell .ico.u2{-webkit-mask:radial-gradient(circle closest-side,#000 80%,transparent 95%) 0 0/3px 3px;mask:radial-gradient(circle closest-side,#000 80%,transparent 95%) 0 0/3px 3px}
+.skicell .ico.u3{-webkit-mask:radial-gradient(circle closest-side,#000 60%,transparent 75%) 0 0/3px 3px;mask:radial-gradient(circle closest-side,#000 60%,transparent 75%) 0 0/3px 3px}
+.skitop .skim{font-size:.85rem;color:var(--muted);white-space:nowrap}
+.skileg i{font-style:normal}
 .skicell span{flex-basis:100%;font-size:.78rem;min-height:1em}
 .skicell.sel{outline:2px solid var(--ink);outline-offset:1px}
 .skicell.g{background:#cfeed6;color:#14532d}.skicell.y{background:#fbefc2;color:#6b4e00}.skicell.r{background:#f8d0cb;color:#7f1d1d}.skicell.n{background:var(--line);color:var(--muted)}
@@ -793,7 +798,7 @@ const SKI = [
   {name:"Kaiserau", pts:[{lab:"Středisko", where:"Kaiserau", lat:47.5275, lon:14.4824, e:1100, me:1204}]}
 ];
 const lapse = x => x && has(x.e) && has(x.me) ? (x.me - x.e) * .0065 : 0;
-const ski = {data:null, t:0, busy:false, r:Math.min(SKI.length - 1, Math.max(0, store.get("pocasi.skiR", 0))), day:null, sel:null};
+const ski = {m:{}, ens:null, ensT:0, busy:false, r:Math.min(SKI.length - 1, Math.max(0, store.get("pocasi.skiR", 0))), day:null, sel:null};
 // green: below zero all the time; yellow: above zero but dry; red: 4 °C or more, or rain.
 function skiRate(rows){
   if(!rows.length) return {c:"n"};
@@ -802,29 +807,65 @@ function skiRate(rows){
   const ccs = rows.map(r => r.cc).filter(has), cc = ccs.length ? ccs.reduce((a, b) => a + b, 0) / ccs.length : 50;
   return {c: rain >= .3 || tmax >= 4 ? "r" : tmax < 0 ? "g" : "y", tmax, rain, snow, cc, om:rows.some(r => r.om)};
 }
+// Boxes follow the model chosen in the hourly forecast. C-LAEF comes straight from GeoSphere (later hours from the
+// Open-Meteo mix); other models from Open-Meteo at the real height. Yr.no has no batch API, so the mix stands in.
+const skiModel = () => state.model === "metno" ? "best_match" : state.model || "geosphere";
+const SKI_ALL = SKI.flatMap(r => r.pts);
+SKI_ALL.forEach((x, k) => { x.k = k; });
+async function skiFetchOM(model){
+  const om = "https://api.open-meteo.com/v1/forecast?latitude=" + SKI_ALL.map(x => x.lat).join(",") + "&longitude=" + SKI_ALL.map(x => x.lon).join(",") +
+    "&elevation=" + SKI_ALL.map(x => has(x.e) ? x.e : "nan").join(",") + "&hourly=temperature_2m,precipitation,snowfall,wind_gusts_10m,cloud_cover" +
+    "&models=" + model + "&forecast_days=5&timeformat=unixtime&wind_speed_unit=ms";
+  const o = await getJSON(om), oa = Array.isArray(o) ? o : [o];
+  return SKI_ALL.map((x, i) => { const H = oa[i] && oa[i].hourly, out = []; if(!H) return out;
+    const col = k => H[k] || H[k + "_" + model] || [];
+    H.time.forEach((t, k) => { const d = new Date(t * 1000), te = col("temperature_2m")[k]; if(!has(te)) return;
+      out.push({d, h:d.getHours(), t:te, tp:col("precipitation")[k], sf:(col("snowfall")[k] || 0) / .7, g:col("wind_gusts_10m")[k], cc:col("cloud_cover")[k], om:model !== "geosphere"}); });
+    return out; });
+}
+async function skiFetchGeo(){
+  const url = "https://dataset.api.hub.geosphere.at/v1/timeseries/forecast/nwp-v2-1h-1km?parameters=2t&parameters=tp&parameters=sf&parameters=10fg&parameters=tcc" +
+    SKI_ALL.map(x => "&lat_lon=" + x.lat + "," + x.lon).join("") + "&output_format=geojson";
+  const [j, mix] = await Promise.all([getJSON(url).catch(() => null), skiFetchOM("best_match").catch(() => null)]);
+  if(!j && !mix) throw new Error("žádný model neodpověděl");
+  const ts = ((j && j.timestamps) || []).map(t => new Date(t));
+  return SKI_ALL.map((x, i) => {
+    const P = (j && j.features && j.features[i] && j.features[i].properties.parameters) || {}, v = k => (P[k] && P[k].data) || [], dt = lapse(x);
+    const rows = ts.map((d, k) => ({d, h:d.getHours(), t:has(v("2t")[k]) ? v("2t")[k] + dt : null, tp:v("tp")[k], sf:v("sf")[k], g:v("10fg")[k], cc:v("tcc")[k]})).filter(r => has(r.t));
+    const last = rows.length ? rows[rows.length - 1].d : 0;
+    if(mix) rows.push(...mix[i].filter(r => r.d > last).map(r => Object.assign({}, r, {om:true})));
+    return rows;
+  });
+}
+// C-LAEF ensemble (10th and 90th percentile) tells how sure the forecast is.
+async function skiFetchEns(){
+  const url = "https://dataset.api.hub.geosphere.at/v1/timeseries/forecast/ensemble-v2-1h-1km?parameters=2t_p10&parameters=2t_p90&parameters=tp_p10&parameters=tp_p90" +
+    SKI_ALL.map(x => "&lat_lon=" + x.lat + "," + x.lon).join("") + "&output_format=geojson";
+  const j = await getJSON(url), ts = (j.timestamps || []).map(t => Date.parse(t));
+  return SKI_ALL.map((x, i) => { const P = (j.features[i] && j.features[i].properties.parameters) || {}, v = k => (P[k] && P[k].data) || [], m = new Map();
+    ts.forEach((t, k) => m.set(t, {t10:v("2t_p10")[k], t90:v("2t_p90")[k], p10:v("tp_p10")[k], p90:v("tp_p90")[k]})); return m; });
+}
 async function skiLoad(force){
-  if(ski.busy || (!force && ski.data && Date.now() - ski.t < 30 * 60e3)) return skiRender();
+  const mk = skiModel(), c = ski.m[mk];
+  if(ski.busy || (!force && c && Date.now() - c.t < 30 * 60e3)) return skiRender();
   ski.busy = true; skiRender();
   try{
-    const all = SKI.flatMap(r => r.pts);
-    const url = "https://dataset.api.hub.geosphere.at/v1/timeseries/forecast/nwp-v2-1h-1km?parameters=2t&parameters=tp&parameters=sf&parameters=10fg&parameters=tcc" +
-      all.map(x => "&lat_lon=" + x.lat + "," + x.lon).join("") + "&output_format=geojson";
-    // Days after C-LAEF ends come from Open-Meteo (best model for the place), at the real height.
-    const om = "https://api.open-meteo.com/v1/forecast?latitude=" + all.map(x => x.lat).join(",") + "&longitude=" + all.map(x => x.lon).join(",") +
-      "&elevation=" + all.map(x => has(x.e) ? x.e : "nan").join(",") + "&hourly=temperature_2m,precipitation,snowfall,wind_gusts_10m,cloud_cover&forecast_days=5&timeformat=unixtime&wind_speed_unit=ms";
-    const [j, o] = await Promise.all([getJSON(url).catch(() => null), getJSON(om).catch(() => null)]);
-    if(!j && !o) throw new Error("žádný model neodpověděl");
-    const ts = ((j && j.timestamps) || []).map(t => new Date(t)), oa = o ? (Array.isArray(o) ? o : [o]) : [];
-    all.forEach((x, i) => {
-      const P = (j && j.features && j.features[i] && j.features[i].properties.parameters) || {}, v = k => (P[k] && P[k].data) || [], dt = lapse(x);
-      x.rows = ts.map((d, k) => ({d, h:d.getHours(), t:has(v("2t")[k]) ? v("2t")[k] + dt : null, tp:v("tp")[k], sf:v("sf")[k], g:v("10fg")[k], cc:v("tcc")[k]})).filter(r => has(r.t));
-      const H = oa[i] && oa[i].hourly, last = x.rows.length ? x.rows[x.rows.length - 1].d : 0;
-      if(H) H.time.forEach((t, k) => { const d = new Date(t * 1000); if(d <= last || !has(H.temperature_2m[k])) return;
-        x.rows.push({d, h:d.getHours(), t:H.temperature_2m[k], tp:H.precipitation[k], sf:(H.snowfall[k] || 0) / .7, g:H.wind_gusts_10m[k], cc:H.cloud_cover[k], om:true}); });
-    });
-    ski.data = true; ski.t = Date.now(); ski.err = "";
+    if(!ski.ens || Date.now() - ski.ensT > 30 * 60e3) skiFetchEns().then(e => { ski.ens = e; ski.ensT = Date.now(); skiRender(); }).catch(() => {});
+    const rows = mk === "geosphere" ? await skiFetchGeo() : await skiFetchOM(mk);
+    ski.m[mk] = {t:Date.now(), rows}; ski.err = "";
   }catch(e){ ski.err = e.message; }
   ski.busy = false; skiRender();
+}
+// 0 = sure … 3 = very unsure. From the C-LAEF ensemble spread where it reaches, otherwise from how far ahead it is.
+function skiUnsure(pk, rows, k){
+  const E = ski.ens && ski.ens[pk];
+  const es = E ? rows.map(r => E.get(r.d.getTime())).filter(e => e && has(e.t10) && has(e.t90)) : [];
+  if(es.length){
+    const sp = es.reduce((a, e) => a + (e.t90 - e.t10), 0) / es.length;
+    const wetUnsure = es.filter(e => (e.p10 || 0) < .1 && (e.p90 || 0) >= .3).length / es.length;
+    return Math.min(3, (sp >= 5 ? 2 : sp >= 3 ? 1 : 0) + (wetUnsure >= .5 ? 1 : 0));
+  }
+  return k <= 1 ? 0 : k === 2 ? 1 : k === 3 ? 2 : 3;
 }
 const skiDayDate = k => { const n = new Date(); return new Date(n.getFullYear(), n.getMonth(), n.getDate() + k); };
 const sameDay = (a, b) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
@@ -835,24 +876,28 @@ function skiRender(){
   if(ski.day === null) ski.day = new Date().getHours() < 9 ? 0 : 1;
   const R = SKI[ski.r], day = skiDayDate(ski.day);
   const opts = SKI.map((x, i) => `<option value="${i}"${i === ski.r ? " selected" : ""}>${esc(x.name)}</option>`).join("");
-  const WD = ["Neděle", "Pondělí", "Úterý", "Středa", "Čtvrtek", "Pátek", "Sobota"];
-  const days = [0, 1, 2, 3].map(k => { const d = skiDayDate(k), t = k === 0 ? "Dnes" : k === 1 ? "Zítra" : WD[d.getDay()];
+  const WD = ["Ne", "Po", "Út", "St", "Čt", "Pá", "So"];
+  const days = [0, 1, 2, 3, 4].map(k => { const d = skiDayDate(k), t = k === 0 ? "Dnes" : k === 1 ? "Zítra" : WD[d.getDay()];
     return `<button type="button" data-d="${k}" aria-pressed="${k === ski.day}" title="${d.getDate()}. ${d.getMonth() + 1}.">${t}</button>`; }).join("");
   let body;
-  if(!ski.data) body = `<div class="skileg">${ski.busy ? "Načítám předpověď C-LAEF…" : esc(ski.err ? "Nepodařilo se načíst: " + ski.err : "")}</div>`;
+  const M = ski.m[skiModel()], mname = (MODELS.find(m => m.id === skiModel()) || {name:"Mix"}).name;
+  if(!M) body = `<div class="skileg">${ski.busy ? "Načítám předpověď…" : esc(ski.err ? "Nepodařilo se načíst: " + ski.err : "")}</div>`;
   else {
     let skiOM = false;
+    const rowsOf = x => M.rows[x.k] || [];
     const cells = R.pts.map((x, pi) => {
-      const rows = x.rows.filter(r => sameDay(r.d, day));
+      const rows = rowsOf(x).filter(r => sameDay(r.d, day));
       const half = HALF.map((hf, hi) => {
         const a = skiRate(rows.filter(r => r.h >= hf.a && r.h <= hf.b)), sel = ski.sel && ski.sel.p === pi && ski.sel.h === hi;
         if(a.c === "n") return `<button type="button" class="skicell n" data-p="${pi}" data-h="${hi}"><b>–</b><span>bez dat</span></button>`;
-        const tot = a.rain + a.snow, lv = tot < 1 ? 1 : tot < 4 ? 2 : 3;
+        const tot = a.rain + a.snow, lv = tot < 4 ? 2 : 3;
         const ty = a.rain >= .3 && a.snow >= .3 ? "mix" : a.rain >= .3 ? "rain" : a.snow >= .3 ? "snow" : null;
         const code = ty ? null : a.cc < 25 ? 0 : a.cc < 70 ? 2 : 3;
         const amt = ty === "snow" ? fmtCM(a.snow * .7) : ty ? fmtMM(tot) : "";
-        if(a.om) skiOM = true;
-        return `<button type="button" class="skicell ${a.c}${sel ? " sel" : ""}" data-p="${pi}" data-h="${hi}">${icon(code, true, ty ? {ty, lv} : null)}<b>${deg(a.tmax)}${a.om ? "*" : ""}</b><span>${amt}</span></button>`;
+        if(a.om && skiModel() === "geosphere") skiOM = true;
+        const u = skiUnsure(x.k, rows.filter(r => r.h >= hf.a && r.h <= hf.b), ski.day);
+        const ic = icon(code, true, ty ? {ty, lv} : null).replace('class="ico"', `class="ico${u ? " u" + u : ""}"`);
+        return `<button type="button" class="skicell ${a.c}${sel ? " sel" : ""}" data-p="${pi}" data-h="${hi}">${ic}<b>${deg(a.tmax)}${a.om && skiModel() === "geosphere" ? "*" : ""}</b><span>${amt}</span></button>`;
       }).join("");
       return `<div class="rl"><b>${esc(x.lab)}</b><small>${esc(x.where)}${has(x.e) ? " " + x.e + " m" : ""}</small></div>${half}`;
     }).join("");
@@ -860,7 +905,7 @@ function skiRender(){
     if(ski.sel && R.pts[ski.sel.p]){
       const hf = HALF[ski.sel.h], hrs = [];
       for(let h = hf.a - 1; h <= hf.b; h++) hrs.push(h);
-      const cols = R.pts.map(x => ({x, rows:x.rows.filter(r => sameDay(r.d, day))}));
+      const cols = R.pts.map(x => ({x, rows:rowsOf(x).filter(r => sameDay(r.d, day))}));
       const rowsHtml = hrs.map(h => `<tr><td>${h}:00</td>` + cols.map(c => {
         const r = c.rows.find(q => q.h === h);
         if(!r) return `<td>–</td>`;
@@ -873,10 +918,9 @@ function skiRender(){
         <div class="go">${R.pts.map((x, pi) => `<button type="button" data-go="${pi}">Předpověď ${esc(x.lab.toLowerCase())} ›</button>`).join("")}</div></div>`;
     }
     body = `<div class="skigrid"><span></span><span class="hd">Dopoledne</span><span class="hd">Odpoledne</span>${cells}</div>${det}
-      <div class="skileg"><span style="--c:#7fcf93">pod nulou</span><span style="--c:#f0cf5a">nad nulou, sucho</span><span style="--c:#ec8a80">od 4 °C nebo prší</span></div>
-      <div class="skileg">Model C-LAEF 1 km od GeoSphere, teplota přepočtená na skutečnou výšku. Klepnutím na políčko zobrazíte hodiny.${skiOM ? " * Sem C-LAEF nesahá, je to hrubší model z Open-Meteo." : ""}</div>`;
+      <div class="skileg"><span style="--c:#7fcf93">pod nulou</span><span style="--c:#f0cf5a">nad nulou, sucho</span><span style="--c:#ec8a80">od 4 °C nebo prší</span><i>tečkovaně = nejisté</i>${skiOM ? "<i>* jiný model</i>" : ""}</div>`;
   }
-  el.innerHTML = `<div class="skitop"><select id="skisel" aria-label="Středisko">${opts}</select></div><div class="skidays">${days}</div>${body}`;
+  el.innerHTML = `<div class="skitop"><select id="skisel" aria-label="Středisko">${opts}</select><span class="skim">${esc(mname)}</span></div><div class="skidays">${days}</div>${body}`;
 }
 $("skibtn").addEventListener("click", () => {
   const el = $("skipanel"), open = el.hidden;
@@ -886,8 +930,10 @@ $("skibtn").addEventListener("click", () => {
 });
 $("skipanel").addEventListener("change", e => { if(e.target.id === "skisel"){ ski.r = +e.target.value; ski.sel = null; store.set("pocasi.skiR", ski.r); skiRender(); skiGo(SKI[ski.r].pts.length - 1, false); } });
 function skiGo(pi, scroll){
-  const R = SKI[ski.r], x = R.pts[pi];
+  const R = SKI[ski.r], x = R.pts[pi], keep = state.manual ? state.model : null;
   setPlace({name:R.name + " " + x.lab.toLowerCase(), sub:x.where + (has(x.e) ? " " + x.e + " m" : ""), lat:x.lat, lon:x.lon, cc:"AT", e:x.e, me:x.me});
+  // Keep a model the user picked by hand.
+  if(keep){ state.model = keep; state.manual = true; render(); if(LITE && !state.data[keep]) load(); }
   if(scroll) $("now").scrollIntoView({behavior:"smooth", block:"start"});
 }
 $("skipanel").addEventListener("click", e => {
@@ -1670,6 +1716,7 @@ function selectModel(id){
   const d = state.data[id]; if(d && d.error) return;
   state.model = id; state.manual = true; render();
   if(LITE && !state.data[id]) load();
+  if(!$("skipanel").hidden) skiLoad();
 }
 
 /* Location search */
