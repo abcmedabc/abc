@@ -159,7 +159,7 @@ const DIFF={b:'lehká (modrá)',r:'středně těžká (červená)',k:'těžká (
 const COL={b:0x1d6fe0,r:0xe0262b,k:0x15181c,f:0xf29d00,n:0x1f9d55};
 const CSSC={b:'var(--b)',r:'var(--r)',k:'var(--k)',f:'var(--f)',n:'var(--n)'};
 const LIFT={gondola:['Kabinová lanovka','chair',12],chair_lift:['Sedačková lanovka','chair',8],'t-bar':['Kotvový vlek','drag',3.5],platter:['Talířový vlek','drag',3],rope_tow:['Lanový vlek','drag',2],magic_carpet:['Pás pro děti','drag',.8],drag_lift:['Vlek','drag',3]};
-const APP_VER='15 · 20. 12. 2026 09:13';
+const APP_VER='16 · 20. 12. 2026 09:28';
 const EX=1.3,BASE=700,U=10; // 1 unit = 10 m
 const fmt=n=>Math.round(n).toLocaleString('cs-CZ');
 let D,N,HG,WU,HU,MX,MZ;
@@ -355,6 +355,17 @@ function init(F){
   if(r.c!=='r')roadG.add(new THREE.Mesh(ribbon(pts,w+.6,.35),roadEdge));
   roadG.add(new THREE.Mesh(ribbon(pts,w,.45),bmat(c,1,-1.5)));
  }
+ const busG=new THREE.Group();scene.add(busG);
+ for(const r of F.skibus||[]){
+  const raw=r.p.map(q=>[q[0]/U,q[1]/U]),pts=resample(raw,1.2);
+  const cm=bmat(0xe8590c,1,-5),em=bmat(0xffffff,.95,-4);
+  const g=new THREE.Group();g.add(new THREE.Mesh(ribbon(pts,2.6,.75),em));
+  for(let i=0;i<pts.length-1;i+=5){const seg=pts.slice(i,i+4);if(seg.length>1)g.add(new THREE.Mesh(ribbon(seg,1.5,.85),cm))}
+  const pk=new THREE.Mesh(ribbon(pts,10,1),pickMat);g.add(pk);busG.add(g);
+  const m=pts[Math.floor(pts.length/2)];
+  const it={...r,kind:'bus',line:raw,grp:g,mats:[cm,em],len:plen(raw),center:new THREE.Vector3(m.x,ground(m.x,m.z)+1,m.z)};
+  pk.userData.it=it;pick.push(pk);items.push(it);
+ }
  const nearestLift=(x,z)=>{let best=null,bd=1e9;for(const it of items)if(it.kind==='lift'&&it.ends){for(const e of it.ends){const d=Math.hypot(e[0]-x,e[1]-z);if(d<bd){bd=d;best=it}}}return bd*U<700?`Nejbližší lanovka nebo vlek: ${best.n} (asi ${fmt(Math.round(bd*U/10)*10)} m)`:''};
  const badges=[];
  const badge=(cls,txt,x,z,always,onTap)=>{const el=document.createElement('button');el.className='bdg '+cls;el.textContent=txt;el.addEventListener('click',onTap);labels.append(el);const b={el,v:new THREE.Vector3(x,ground(x,z)+2,z),always,grp:cls};badges.push(b);return b};
@@ -416,9 +427,9 @@ function init(F){
   document.getElementById('wx').classList.remove('on');
   info.classList.add('on');
  }
- const itemName=it=>it.kind==='lift'?it.n:it.kind==='nordic'?(it.n||'Běžecká trať'):(it.n||(it.no?'Sjezdovka '+it.no:'Sjezdovka'));
- const itemDot=it=>it.kind==='lift'?(it.t==='gondola'?'#c8102e':LIFT[it.t]?.[1]==='chair'?'#22262b':'#59616b'):CSSC[it.c];
- const itemType=it=>it.kind==='lift'?it.k:it.kind==='nordic'?'běžky':DIFF[it.c].split(' (')[0]+' sjezdovka';
+ const itemName=it=>it.kind==='bus'?it.n:it.kind==='lift'?it.n:it.kind==='nordic'?(it.n||'Běžecká trať'):(it.n||(it.no?'Sjezdovka '+it.no:'Sjezdovka'));
+ const itemDot=it=>it.kind==='bus'?'#e8590c':it.kind==='lift'?(it.t==='gondola'?'#c8102e':LIFT[it.t]?.[1]==='chair'?'#22262b':'#59616b'):CSSC[it.c];
+ const itemType=it=>it.kind==='bus'?'skibus':it.kind==='lift'?it.k:it.kind==='nordic'?'běžky':DIFF[it.c].split(' (')[0]+' sjezdovka';
  function chooser(list){
   cur=null;sel.style.display='none';dim(null);
   show('Co jsi chtěl vybrat?',null,'','');
@@ -433,7 +444,9 @@ function init(F){
  function dim(it){items.forEach(o=>{o.mats[0].opacity=(!it||o===it?1:.25)*(o.kind==='lift'&&isC(o)?.4:1);if(o.mats[1])o.mats[1].opacity=(!it||o===it?.85:.2)*(o.kind==='lift'&&isC(o)?.4:1)})}
  function openItem(it,x,z){
   cur=it;
-  if(it.kind==='lift'){
+  if(it.kind==='bus'){
+   show(it.n,'#e8590c','Skibus · zdarma se skipasem','Zastávky: '+it.stops.join(' → ')+`. Na mapě asi ${(it.len/1000).toLocaleString('cs-CZ',{maximumFractionDigits:1})} km, začíná už u Grimmingtherme a v Obersdorfu.`);
+  }else if(it.kind==='lift'){
    const col=it.t==='gondola'?'#c8102e':LIFT[it.t]?.[1]==='chair'?'#22262b':'#59616b';
    show(it.n,col,it.k,`Délka asi ${fmt(it.len)} m, převýšení asi ${fmt(it.drop)} m, horní stanice ${fmt(it.top)} m n. m.`);
   }else if(it.kind==='nordic'){
@@ -442,8 +455,8 @@ function init(F){
    const pd=pisteDesc(it);
    show(it.n||(it.no?'Sjezdovka '+it.no:'Sjezdovka'),CSSC[it.c],[it.no?'č. '+it.no:null,DIFF[it.c]].filter(Boolean).join(' · '),pd.text);
   }
-  if(!statusOk&&statusMsg&&it.kind!=='nordic')$('#iD').append(' '+statusMsg);
-  if(statusOk&&it.kind!=='nordic')$('#iD').append((it.closed?' Teď zavřeno.':' Otevřeno.'));
+  if(!statusOk&&statusMsg&&it.kind!=='nordic'&&it.kind!=='bus')$('#iD').append(' '+statusMsg);
+  if(statusOk&&it.kind!=='nordic'&&it.kind!=='bus')$('#iD').append((it.closed?' Teď zavřeno.':' Otevřeno.'));
   setGps(x,z);
   sel.textContent=it.n||(it.no?'Sjezdovka '+it.no:'Sjezdovka');sel.style.display='';
   dim(it);
@@ -473,7 +486,7 @@ function init(F){
   ptr.set((e.clientX-r.left)/r.width*2-1,-((e.clientY-r.top)/r.height)*2+1);
   ray.setFromCamera(ptr,camera);
   const th=null;
-  const hits=ray.intersectObjects(pick,false).filter(h=>h.object.userData.it.grp.visible);
+  const hits=ray.intersectObjects(pick,false).filter(h=>{const it=h.object.userData.it;return it.grp.visible&&(it.kind!=='bus'||busG.visible)});
   if(!hits.length)return closeInfo();
   const p=hits[0].point,seen=new Map();
   for(const h of hits){const it=h.object.userData.it;if(seen.has(it))continue;const L=it.line||it.p;let d=1e9;for(let k=1;k<L.length;k++)d=Math.min(d,segD(p.x,p.z,L[k-1],L[k]));seen.set(it,d)}
@@ -495,7 +508,7 @@ function init(F){
   dim(cur);
  }
  const xOn={roads:true,park:true,bus:true,wx:true};
- document.querySelectorAll('.chip[data-x]').forEach(b=>b.addEventListener('click',()=>{const on=b.getAttribute('aria-pressed')!=='true';b.setAttribute('aria-pressed',on);xOn[b.dataset.x]=on;roadG.visible=xOn.roads}));
+ document.querySelectorAll('.chip[data-x]').forEach(b=>b.addEventListener('click',()=>{const on=b.getAttribute('aria-pressed')!=='true';b.setAttribute('aria-pressed',on);xOn[b.dataset.x]=on;roadG.visible=xOn.roads;busG.visible=xOn.bus}));
  document.querySelectorAll('.chip[data-g]').forEach(b=>b.addEventListener('click',()=>{
   const on=b.getAttribute('aria-pressed')!=='true';b.setAttribute('aria-pressed',on);chipOn[b.dataset.g]=on;applyVis();
  }));
