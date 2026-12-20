@@ -159,6 +159,7 @@ const DIFF={b:'lehká (modrá)',r:'středně těžká (červená)',k:'těžká (
 const COL={b:0x1d6fe0,r:0xe0262b,k:0x15181c,f:0xf29d00,n:0x1f9d55};
 const CSSC={b:'var(--b)',r:'var(--r)',k:'var(--k)',f:'var(--f)',n:'var(--n)'};
 const LIFT={gondola:['Kabinová lanovka','chair',12],chair_lift:['Sedačková lanovka','chair',8],'t-bar':['Kotvový vlek','drag',3.5],platter:['Talířový vlek','drag',3],rope_tow:['Lanový vlek','drag',2],magic_carpet:['Pás pro děti','drag',.8],drag_lift:['Vlek','drag',3]};
+const APP_VER='14 · 20. 12. 2026 09:11';
 const EX=1.3,BASE=700,U=10; // 1 unit = 10 m
 const fmt=n=>Math.round(n).toLocaleString('cs-CZ');
 let D,N,HG,WU,HU,MX,MZ;
@@ -438,10 +439,12 @@ function init(F){
   }else if(it.kind==='nordic'){
    show(it.n||'Běžecká trať',CSSC.n,'Běžecká trať',`Úsek asi ${fmt(it.len)} m.`);
   }else{
-   show(it.n||(it.no?'Sjezdovka '+it.no:'Sjezdovka'),CSSC[it.c],[it.no?'č. '+it.no:null,DIFF[it.c]].filter(Boolean).join(' · '),`Tento úsek měří asi ${fmt(it.len)} m.`);
+   const pd=pisteDesc(it);
+   show(it.n||(it.no?'Sjezdovka '+it.no:'Sjezdovka'),CSSC[it.c],[it.no?'č. '+it.no:null,DIFF[it.c]].filter(Boolean).join(' · '),pd.text);
+   if(pd.src){const a=document.createElement('a');a.href=pd.src[1];a.target='_blank';a.rel='noopener';a.textContent=pd.src[0];const d=$('#iD');d.append(' Zdroj: ',a,'.')}
   }
-  if(!statusOk&&statusMsg&&it.kind!=='nordic')$('#iD').textContent+=' '+statusMsg;
-  if(statusOk&&it.kind!=='nordic')$('#iD').textContent+=(it.closed?' Teď zavřeno.':' Podle areálu otevřeno.')+` Stav z ${statusAt.toLocaleTimeString('cs-CZ',{hour:'2-digit',minute:'2-digit'})}.`;
+  if(!statusOk&&statusMsg&&it.kind!=='nordic')$('#iD').append(' '+statusMsg);
+  if(statusOk&&it.kind!=='nordic')$('#iD').append((it.closed?' Teď zavřeno.':' Podle areálu otevřeno.')+` Stav z ${statusAt.toLocaleTimeString('cs-CZ',{hour:'2-digit',minute:'2-digit'})}.`);
   setGps(x,z);
   sel.textContent=it.n||(it.no?'Sjezdovka '+it.no:'Sjezdovka');sel.style.display='';
   dim(it);
@@ -456,10 +459,10 @@ function init(F){
  addEventListener('keydown',e=>{if(e.key==='Escape')closeInfo()});
  $('#about').addEventListener('click',()=>{
   cur=null;sel.style.display='none';pin.visible=false;dim(null);setGps(null);
-  show('Zdroje dat',null,'Terén ve skutečném tvaru, převýšení zvýrazněné 1,3×','');
+  show('Tauplitz 3D',null,'Verze '+APP_VER,'');
   const d=$('#iD');d.textContent='';
   [['Lesy podle leteckých snímků basemap.at, CC BY 4.0','https://basemap.at'],['Sjezdovky, lanovky, běžky a názvy: © přispěvatelé OpenStreetMap, ODbL','https://www.openstreetmap.org/copyright'],['Výškový model: Mapzen Terrain Tiles (AWS Open Data)','https://registry.opendata.aws/terrain-tiles/'],['Stav otevřených tratí: dietauplitz.com','https://www.dietauplitz.com/de/ski/geoeffnete-pisten-und-lifte.php'],['Počasí: GeoSphere Austria, model C-LAEF 1 km, CC BY 4.0','https://data.hub.geosphere.at/'],['Počasí po 2,5 dnech: Open-Meteo','https://open-meteo.com/']].forEach(([t,u])=>{const a=document.createElement('a');a.href=u;a.textContent=t;a.target='_blank';a.rel='noopener';d.append(a,document.createElement('br'))});
-  d.append('Délky a výšky jsou spočítané z těchto dat a jsou přibližné. Rozmístění lesů je odvozené z leteckých snímků.');
+  d.append('Terén ve skutečném tvaru, převýšení zvýrazněné 1,3×. Délky a výšky jsou spočítané z těchto dat a jsou přibližné. Rozmístění lesů je odvozené z leteckých snímků.');
  });
 
  // picking
@@ -542,6 +545,46 @@ function init(F){
   applyVis();
  }
  loadStatus();setInterval(loadStatus,15*60*1000);
+
+ // ---- short piste descriptions: what online reviews and tests say + numbers from the terrain ----
+ const SRC={sr:['skiresort.info test','https://www.skiresort.info/ski-resort/tauplitz-bad-mitterndorf/test-report'],
+  ots:['recenze na OnTheSnow','https://www.onthesnow.co.uk/styria/tauplitzalm/ski-resort.html'],
+  so:['recenze na snow-online','https://www.snow-online.com/ski-resort/tauplitz-bad-mitterndorf_advanced-skiers.html']};
+ const REV=[
+  {re:/gipfel/i,t:'Krátká trať od vrcholu Lawinensteinu. Testeři skiresort.info chválí, že je odtud za dobrého počasí vidět na Dachstein.',s:'sr'},
+  {re:/lawinenstein/i,t:'Podle testu skiresort.info nejlepší sjezdovky areálu: široké svahy pod Lawinensteinem, které v roce 2017 ještě rozšířili o další variantu.',s:'sr'},
+  {re:/umfahrung/i,t:'Lehčí objížďka strmého černého úseku Mittersteinpiste, vede až k mezistanici Mittersteinbahn.',s:null},
+  {re:/mitterstein.*ab mittel/i,t:'Spodní část Mittersteinpiste od mezistanice k dolní stanici lanovky u Bad Mitterndorfu.',s:null},
+  {re:/mitterstein/i,c:'k',t:'Podle testu skiresort.info nejtěžší sjezdovka areálu: asi 1 km a 350 m převýšení prudce dolů podél druhé sekce Mittersteinbahn.',s:'sr'},
+  {re:/verbindung|bad mitterndorf/i,t:'Test skiresort.info ji doporučuje i začátečníkům. Zpátky nahoru se ale jede skibusem, z Bad Mitterndorfu žádná lanovka nevede.',s:'sr'},
+  {re:/talabfahrt|skiweg talab/i,t:'Údolní sjezd do obce Tauplitz. Test skiresort.info ho popisuje jako příjemnou středně těžkou trať, která ale není pro začátečníky. Díky zasněžování bývá otevřený skoro vždy.',s:'sr'},
+  {re:/schneiderkogel/i,t:'Kolem Schneiderkogelu je podle testu skiresort.info hodně nezajištěných svahů s hlubokým sněhem. Mimo upravenou trať jen se znalostí lavinového nebezpečí.',s:'sr'},
+  {re:/./,c:'b',plat:1,t:'Lehké slunné trati na plató Tauplitzalm. Podle jedné recenze na OnTheSnow jsou ale modré dost úzké a úplní začátečníci se na nich můžou cítit nejistě.',s:'ots'},
+  {re:/./,c:'k',t:'Podle recenze na snow-online byly černé i červené trati v dobrém stavu a čekání u lanovek krátké.',s:'so'},
+  {re:/./,c:'f',t:'Neupravovaná skiroute. Tauplitz patří podle testu skiresort.info k nejlepším freeridovým oblastem ve Štýrsku. Jezdi jen s lavinovou výbavou a znalostí terénu.',s:'sr'}];
+ const revFor=(it,s)=>REV.find(r=>(!r.c||r.c===it.c)&&r.re.test(r.re.source==='.'?'x':(it.n||''))&&(!r.plat||s.bot>1500))||null;
+ function pisteStats(it){
+  if(it.stats)return it.stats;
+  const pts=resample(it.p,2),e=pts.map(q=>elev(q.x,q.z));
+  let hz=0;for(let i=1;i<pts.length;i++)hz+=Math.hypot(pts[i].x-pts[i-1].x,pts[i].z-pts[i-1].z)*U;
+  const top=Math.max(e[0],e[e.length-1]),bot=Math.min(e[0],e[e.length-1]),drop=top-bot;
+  let mx=0;for(let i=0;i+3<pts.length;i++){const d=Math.hypot(pts[i+3].x-pts[i].x,pts[i+3].z-pts[i].z)*U;if(d>20)mx=Math.max(mx,Math.abs(e[i+3]-e[i])/d)}
+  let fs=0,fn=0;for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i];let tx=b.x-a.x,tz=b.z-a.z;const l=Math.hypot(tx,tz)||1;for(const k of [-6,6]){fs+=fAt(b.x-tz/l*k,b.z+tx/l*k);fn++}}const fr=fn?fs/fn:0;
+  const s0=e[0]>=e[e.length-1]?pts[0]:pts[pts.length-1],s1=s0===pts[0]?pts[pts.length-1]:pts[0];
+  const at=q=>{let best=null,bd=15;for(const L of items)if(L.kind==='lift'&&L.line){const a=L.line[0],b=L.line[L.line.length-1];const ea=elev(a[0],a[1]),eb=elev(b[0],b[1]);for(const [p,up] of [[a,ea>eb],[b,eb>=ea]]){const d=Math.hypot(p[0]-q.x,p[1]-q.z);if(d<bd){bd=d;best=(up?'horní':'dolní')+' stanice '+L.n}}}return best};
+  return it.stats={top,bot,drop,hz,avg:hz>0?drop/hz:0,mx,fr,from:at(s0),to:at(s1)};
+ }
+ const pct=x=>Math.round(x*100)+' %';
+ function pisteDesc(it){
+  const s=pisteStats(it),r=revFor(it,s),bits=[];
+  if(r)bits.push(r.t);
+  let num=`Tento úsek: asi ${(s.hz/1000).toLocaleString('cs-CZ',{maximumFractionDigits:1})} km, z ${fmt(s.top)} m do ${fmt(s.bot)} m (převýšení ${fmt(s.drop)} m).`;
+  if(s.hz>150&&s.drop>15)num+=` Průměrný sklon ${pct(s.avg)}, nejprudší místo asi ${pct(s.mx)}.`;
+  num+=s.fr>.55?' Vede lesem.':s.fr<.2?' Vede otevřeným terénem.':' Střídá les a otevřené svahy.';
+  if(s.from||s.to){const t=[s.from?'začíná u '+s.from:null,s.to?'končí u '+s.to:null].filter(Boolean).join(', ');num+=' '+t[0].toUpperCase()+t.slice(1)+'.'}
+  bits.push(num);
+  return{text:bits.join(' '),src:r&&r.s?SRC[r.s]:null};
+ }
 
  // ---- weather on the slopes: C-LAEF 1 km from GeoSphere (best model for the Alps in the Počasí project),
  // later hours from the Open-Meteo mix. Temperatures moved to the real height by 0.65 °C per 100 m.
