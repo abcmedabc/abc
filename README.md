@@ -14,6 +14,6 @@ Malé hry v jednom souboru HTML, bez instalace a bez externích závislostí. St
 
 | Aplikace | Popis | |
 |---|---|---|
-| 🎿 **Tauplitz 3D** | 3D mapa lyžařského areálu Die Tauplitz nad skutečným terénem: sjezdovky, lanovky, silnice, parkoviště a zastávky skibusu. Živá GPS s rychloměrem a maximem, jízdy lanovkami a vleky se nepočítají. Zavřené tratě skrývá podle webu areálu (stav každých 15 minut stahuje workflow `tauplitz-status.yml` do větve `data-tauplitz`). Jde přidat na plochu telefonu a funguje i offline. | [▶ Otevřít](https://abcmedabc.github.io/abc/tauplitz/) |
+| 🎿 **Tauplitz 3D** | 3D mapa lyžařského areálu Die Tauplitz nad skutečným terénem: sjezdovky, lanovky, silnice, parkoviště a zastávky skibusu. Počasí na sjezdovkách po hodinách z modelu C-LAEF 1 km (GeoSphere), stejně jako v Počasí. Živá GPS s rychloměrem a maximem, jízdy lanovkami a vleky se nepočítají. Zavřené tratě skrývá podle webu areálu (stav každých 15 minut stahuje workflow `tauplitz-status.yml` do větve `data-tauplitz`). Jde přidat na plochu telefonu a funguje i offline. | [▶ Otevřít](https://abcmedabc.github.io/abc/tauplitz/) |
 
 Zdrojové soubory: [mobily-i-cihly.html](mobily-i-cihly.html), [dvd.html](dvd.html), [tauplitz/](tauplitz/).

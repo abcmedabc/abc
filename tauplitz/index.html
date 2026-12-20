@@ -68,6 +68,26 @@ button:focus-visible{outline:3px solid #ffb703;outline-offset:2px}
 #iD a{color:inherit}
 #iG{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-top:8px;font-size:14px;font-variant-numeric:tabular-nums}
 #iG:empty{display:none}
+#reset{width:48px;justify-content:center;padding:0}
+#wx{position:absolute;left:10px;right:10px;bottom:64px;max-width:460px;max-height:min(62vh,560px);overflow:auto;background:var(--card);color:var(--ink);border-radius:14px;padding:12px 12px 10px;box-shadow:0 6px 24px rgba(0,0,0,.28);display:none;z-index:6}
+#wx.on{display:block}
+#wxT{margin:0 40px 6px 2px;font-weight:700;font-size:18px}
+#wxX{position:absolute;top:4px;right:4px;width:40px;height:40px;border:0;border-radius:20px;background:transparent;color:var(--ink);font-size:24px}
+.seg{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin-bottom:6px}
+.seg button{flex:none;min-height:36px;padding:0 11px;border-radius:18px;border:1px solid color-mix(in srgb,var(--ink) 18%,transparent);background:transparent;color:var(--ink);font-size:14px}
+.seg button[aria-pressed=true]{background:var(--sky);border-color:var(--sky);color:#fff}
+.wxs{font-weight:600;margin:4px 2px 6px;font-size:15px}
+.wxr{display:grid;grid-template-columns:3.2em 30px 3em minmax(0,1fr) 5.2em;align-items:center;gap:6px;padding:3px 2px;border-top:1px solid color-mix(in srgb,var(--ink) 10%,transparent);font-variant-numeric:tabular-nums;font-size:15px}
+.wxr.om{opacity:.7}
+.wxr b{font-weight:500;color:var(--mut)}
+.wxr i svg{width:28px;height:28px;display:block}
+.wxr strong{font-size:16px}
+.wxr .pr{color:#1d6fe0;font-weight:600}
+.wxr .wd{color:var(--mut);text-align:end;font-size:14px}
+#wxN{margin:8px 2px 0;font-size:13px;color:var(--mut)}
+.wxb{position:absolute;left:0;top:0;pointer-events:auto;display:flex;align-items:center;gap:2px;padding:2px 8px 2px 3px;border:0;border-radius:16px;background:rgba(255,255,255,.95);color:#0c1b2a;font-weight:700;font-size:14px;box-shadow:0 1px 4px rgba(0,0,0,.3);will-change:transform}
+.wxb svg{width:26px;height:26px}
+.wxb:not([data-ok="1"]){display:none}
 .me{position:absolute;left:0;top:0;width:40px;height:40px;pointer-events:none;z-index:5;will-change:transform}
 .me b{position:absolute;inset:6px;border-radius:50%;background:#1a73e8;border:3px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,.45)}
 .me i{position:absolute;inset:-16px;border-radius:50%;background:rgba(26,115,232,.35);animation:mep 1.8s ease-out infinite}
@@ -94,6 +114,7 @@ button:focus-visible{outline:3px solid #ffb703;outline-offset:2px}
     <button class="chip" data-x="roads" aria-pressed="true"><span class="dot" style="background:#f2c230;border-radius:2px;height:5px"></span>Silnice</button>
     <button class="chip" data-x="park" aria-pressed="true"><span class="dot" style="background:#1a5fb4;border-radius:3px"></span>Parkoviště</button>
     <button class="chip" data-x="bus" aria-pressed="true"><span class="dot" style="background:#e8590c"></span>Skibus</button>
+    <button class="chip" data-x="wx" aria-pressed="true"><span class="dot" style="background:#f6b400"></span>Počasí</button>
   </div>
   <div id="hint">Táhni pro otočení, dvěma prsty přibliž. GPS zapne rychloměr.</div>
   <div id="bar">
@@ -102,13 +123,22 @@ button:focus-visible{outline:3px solid #ffb703;outline-offset:2px}
     <input type="file" id="gpx" accept=".gpx,application/gpx+xml" hidden>
     <span class="sp"></span>
     <button class="btn" id="about" aria-label="Zdroje dat">i</button>
-    <button class="btn pri" id="reset" aria-label="Výchozí pohled">Výchozí</button>
+    <button class="btn" id="wxB">Počasí</button>
+    <button class="btn pri" id="reset" aria-label="Výchozí pohled"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5M5.5 9.5V20h13V9.5" fill="none" stroke="#fff" stroke-width="2.2" stroke-linejoin="round"/></svg></button>
   </div>
   <div id="speed" aria-live="polite">
     <div class="big"><b id="sNow">0</b><span id="sMode">km/h</span></div>
     <div class="sts"><div><b id="sMax">–</b><span>max km/h</span></div><div><b id="sKm">0</b><span>km na lyžích</span></div><div><b id="sDown">0</b><span>m sjeto</span></div></div>
     <div class="nt" id="sLift"></div><div class="nt" id="sNote"></div>
     <div class="acts"><button id="sExport">Uložit GPX</button><button id="sReset">Nový den</button><button id="sStop">Vypnout GPS</button></div>
+  </div>
+  <div id="wx" role="dialog" aria-label="Počasí na sjezdovkách">
+    <button id="wxX" aria-label="Zavřít">×</button>
+    <p id="wxT"></p>
+    <div class="seg" id="wxP"></div>
+    <div class="seg" id="wxD"></div>
+    <div id="wxL"></div>
+    <p id="wxN"></p>
   </div>
   <div id="info" role="dialog" aria-live="polite">
     <button id="close" aria-label="Zavřít">×</button>
@@ -382,6 +412,7 @@ function init(F){
   if(dotCss){const d=document.createElement('span');d.className='dot';d.style.background=dotCss;m.append(d)}
   m.append(document.createTextNode(meta||''));
   $('#iD').textContent=desc||'';
+  document.getElementById('wx').classList.remove('on');
   info.classList.add('on');
  }
  const itemName=it=>it.kind==='lift'?it.n:it.kind==='nordic'?(it.n||'Běžecká trať'):(it.n||(it.no?'Sjezdovka '+it.no:'Sjezdovka'));
@@ -427,7 +458,7 @@ function init(F){
   cur=null;sel.style.display='none';pin.visible=false;dim(null);setGps(null);
   show('Zdroje dat',null,'Terén ve skutečném tvaru, převýšení zvýrazněné 1,3×','');
   const d=$('#iD');d.textContent='';
-  [['Lesy podle leteckých snímků basemap.at, CC BY 4.0','https://basemap.at'],['Sjezdovky, lanovky, běžky a názvy: © přispěvatelé OpenStreetMap, ODbL','https://www.openstreetmap.org/copyright'],['Výškový model: Mapzen Terrain Tiles (AWS Open Data)','https://registry.opendata.aws/terrain-tiles/'],['Stav otevřených tratí: dietauplitz.com','https://www.dietauplitz.com/de/ski/geoeffnete-pisten-und-lifte.php']].forEach(([t,u])=>{const a=document.createElement('a');a.href=u;a.textContent=t;a.target='_blank';a.rel='noopener';d.append(a,document.createElement('br'))});
+  [['Lesy podle leteckých snímků basemap.at, CC BY 4.0','https://basemap.at'],['Sjezdovky, lanovky, běžky a názvy: © přispěvatelé OpenStreetMap, ODbL','https://www.openstreetmap.org/copyright'],['Výškový model: Mapzen Terrain Tiles (AWS Open Data)','https://registry.opendata.aws/terrain-tiles/'],['Stav otevřených tratí: dietauplitz.com','https://www.dietauplitz.com/de/ski/geoeffnete-pisten-und-lifte.php'],['Počasí: GeoSphere Austria, model C-LAEF 1 km, CC BY 4.0','https://data.hub.geosphere.at/'],['Počasí po 2,5 dnech: Open-Meteo','https://open-meteo.com/']].forEach(([t,u])=>{const a=document.createElement('a');a.href=u;a.textContent=t;a.target='_blank';a.rel='noopener';d.append(a,document.createElement('br'))});
   d.append('Délky a výšky jsou spočítané z těchto dat a jsou přibližné. Rozmístění lesů je odvozené z leteckých snímků.');
  });
 
@@ -461,7 +492,7 @@ function init(F){
   }
   dim(cur);
  }
- const xOn={roads:true,park:true,bus:true};
+ const xOn={roads:true,park:true,bus:true,wx:true};
  document.querySelectorAll('.chip[data-x]').forEach(b=>b.addEventListener('click',()=>{const on=b.getAttribute('aria-pressed')!=='true';b.setAttribute('aria-pressed',on);xOn[b.dataset.x]=on;roadG.visible=xOn.roads}));
  document.querySelectorAll('.chip[data-g]').forEach(b=>b.addEventListener('click',()=>{
   const on=b.getAttribute('aria-pressed')!=='true';b.setAttribute('aria-pressed',on);chipOn[b.dataset.g]=on;applyVis();
@@ -511,6 +542,100 @@ function init(F){
   applyVis();
  }
  loadStatus();setInterval(loadStatus,15*60*1000);
+
+ // ---- weather on the slopes: C-LAEF 1 km from GeoSphere (best model for the Alps in the Počasí project),
+ // later hours from the Open-Meteo mix. Temperatures moved to the real height by 0.65 °C per 100 m.
+ const wxEl=$('#wx');
+ const liftBy=re=>items.find(i=>i.kind==='lift'&&re.test(i.n||''));
+ const WP=[];
+ {const lw=F.labels.find(l=>l.n==='Lawinenstein');if(lw)WP.push({id:'top',n:'Lawinenstein',s:'vrchol',x:lw.p[0],z:lw.p[1]})}
+ {const t2=liftBy(/Tauplitz II/);if(t2){const e=t2.line[t2.line.length-1];WP.push({id:'alm',n:'Tauplitzalm',s:'plató',x:e[0],z:e[1]})}}
+ {const m=items.find(i=>i.kind==='lift'&&i.t==='gondola');if(m){const e=m.line[0];WP.push({id:'mit',n:'Mittersteinbahn',s:'dolní stanice',x:e[0],z:e[1]})}}
+ {const t1=liftBy(/Tauplitz I$/);if(t1){const e=t1.line[0];WP.push({id:'tau',n:'Tauplitz',s:'obec',x:e[0],z:e[1]})}}
+ WP.forEach(p=>{[p.lat,p.lon]=toLL(p.x,p.z);p.e=elev(p.x,p.z)});
+ const meanDem=(lat,lon)=>{const [x,z]=toXZ(lat,lon);let s=0,n=0;for(let a=-50;a<=50;a+=10)for(let b=-50;b<=50;b+=10){const X=x+a,Z=z+b;if(X>=0&&X<=WU&&Z>=0&&Z<=HU){s+=elev(X,Z);n++}}return n?s/n:null};
+ const hasV=x=>x!=null&&isFinite(x);
+ let WX=null,wxBusy=false,wxPt=0,wxDay=0;
+ try{const c=JSON.parse(localStorage.getItem('tauplitz-wx')||'null');if(c&&c.pts&&c.pts.length===WP.length){WX=c;WX.pts.forEach(r=>r.forEach(o=>o.d=new Date(o.d)))}}catch{}
+ async function wxLoad(force){
+  if(wxBusy||(!force&&WX&&Date.now()-WX.t<30*60e3))return wxDraw();
+  wxBusy=true;wxDraw();
+  const gj=u=>fetch(u).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()});
+  const geoU='https://dataset.api.hub.geosphere.at/v1/timeseries/forecast/nwp-v2-1h-1km?parameters=2t&parameters=tp&parameters=sf&parameters=10fg&parameters=tcc&parameters=snowlmt'+WP.map(p=>'&lat_lon='+p.lat.toFixed(4)+','+p.lon.toFixed(4)).join('')+'&output_format=geojson';
+  const omU='https://api.open-meteo.com/v1/forecast?latitude='+WP.map(p=>p.lat.toFixed(4)).join(',')+'&longitude='+WP.map(p=>p.lon.toFixed(4)).join(',')+'&elevation='+WP.map(p=>Math.round(p.e)).join(',')+'&hourly=temperature_2m,precipitation,snowfall,wind_gusts_10m,cloud_cover,freezing_level_height&models=best_match&forecast_days=6&timeformat=unixtime&wind_speed_unit=ms';
+  const [g,o]=await Promise.all([gj(geoU).catch(()=>null),gj(omU).catch(()=>null)]);
+  if(!g&&!o){wxBusy=false;wxErr='Předpověď se nepodařilo načíst.';return wxDraw()}
+  wxErr='';
+  const oa=o?(Array.isArray(o)?o:[o]):[];
+  const ts=g?(g.timestamps||[]).map(t=>new Date(t)):[];
+  const pts=WP.map((p,i)=>{
+   const f=g&&g.features&&g.features[i],P=(f&&f.properties.parameters)||{},v=k=>(P[k]&&P[k].data)||[];
+   let dt=0;if(f){const [lo,la]=f.geometry.coordinates;const me=meanDem(la,lo);if(hasV(me))dt=(me-p.e)*.0065}
+   const rows=ts.map((d,k)=>({d:+d,t:hasV(v('2t')[k])?v('2t')[k]+dt:null,tp:v('tp')[k],sf:v('sf')[k],g:v('10fg')[k],cc:v('tcc')[k],sl:v('snowlmt')[k],om:0})).filter(r=>hasV(r.t));
+   const last=rows.length?rows[rows.length-1].d:0,H=oa[i]&&oa[i].hourly;
+   if(H)H.time.forEach((t,k)=>{const d=t*1000;if(d<=last||!hasV(H.temperature_2m[k]))return;rows.push({d,t:H.temperature_2m[k],tp:H.precipitation[k],sf:(H.snowfall[k]||0)/.7,g:H.wind_gusts_10m[k],cc:H.cloud_cover[k],sl:H.freezing_level_height?.[k]!=null?H.freezing_level_height[k]-300:null,om:1})});
+   rows.forEach(r=>r.d=new Date(r.d));return rows;
+  });
+  WX={t:Date.now(),geoUntil:ts.length?+ts[ts.length-1]:0,pts};
+  try{localStorage.setItem('tauplitz-wx',JSON.stringify(WX))}catch{}
+  wxBusy=false;wxDraw();
+ }
+ let wxErr='';
+ const ICON={
+  sun:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="5" fill="#f6b400"/><g stroke="#f6b400" stroke-width="2" stroke-linecap="round"><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1"/></g></svg>',
+  moon:'<svg viewBox="0 0 24 24"><path d="M15 3a8 8 0 1 0 6 13A7 7 0 0 1 15 3z" fill="#8aa4c8"/></svg>',
+  part:'<svg viewBox="0 0 24 24"><circle cx="8" cy="8" r="4.5" fill="#f6b400"/><path d="M7 20h11a4 4 0 0 0 0-8 5.5 5.5 0 0 0-10.5 1.5A3.3 3.3 0 0 0 7 20z" fill="#b9c4d0"/></svg>',
+  cloud:'<svg viewBox="0 0 24 24"><path d="M6 19h12a4.5 4.5 0 0 0 0-9 6 6 0 0 0-11.6 1.8A3.6 3.6 0 0 0 6 19z" fill="#9aa6b2"/></svg>',
+  snow:'<svg viewBox="0 0 24 24"><path d="M6 14h12a4 4 0 0 0 0-8 5.5 5.5 0 0 0-10.6 1.6A3.2 3.2 0 0 0 6 14z" fill="#9aa6b2"/><g fill="#3d8bfd"><circle cx="8" cy="18" r="1.6"/><circle cx="12" cy="21" r="1.6"/><circle cx="16" cy="18" r="1.6"/></g></svg>',
+  sleet:'<svg viewBox="0 0 24 24"><path d="M6 14h12a4 4 0 0 0 0-8 5.5 5.5 0 0 0-10.6 1.6A3.2 3.2 0 0 0 6 14z" fill="#9aa6b2"/><circle cx="9" cy="19" r="1.6" fill="#3d8bfd"/><path d="M15 16.5l-1 4" stroke="#1d6fe0" stroke-width="2" stroke-linecap="round"/></svg>',
+  rain:'<svg viewBox="0 0 24 24"><path d="M6 14h12a4 4 0 0 0 0-8 5.5 5.5 0 0 0-10.6 1.6A3.2 3.2 0 0 0 6 14z" fill="#9aa6b2"/><path d="M8 16.5l-1 4M12.5 16.5l-1 4M17 16.5l-1 4" stroke="#1d6fe0" stroke-width="2" stroke-linecap="round"/></svg>'};
+ function wxIcon(r){
+  if(hasV(r.tp)&&r.tp>=.1){const fr=(r.sf||0)/r.tp;return fr>=.8?'snow':fr>=.2?'sleet':'rain'}
+  const h=r.d.getHours(),night=h<7||h>=17;
+  if(!hasV(r.cc))return 'cloud';
+  return r.cc<25?(night?'moon':'sun'):r.cc<70?(night?'cloud':'part'):'cloud';
+ }
+ const nowRow=rows=>{const n=Date.now();let best=null,bd=1e15;for(const r of rows){const d=Math.abs(r.d-n);if(d<bd){bd=d;best=r}}return bd<3*3600e3?best:null};
+ const tF=t=>(Math.round(t)===0?0:Math.round(t)).toString().replace('-','−')+'°';
+ // map badges
+ const wbs=WP.map((p,i)=>{const el=document.createElement('button');el.className='wxb';el.addEventListener('click',()=>openWx(i));labels.append(el);return{el,i,v:new THREE.Vector3(p.x,ground(p.x,p.z)+(p.id==='top'?9:5),p.z)}});
+ function wxBadges(){wbs.forEach(b=>{const r=WX&&nowRow(WX.pts[b.i]);b.el.innerHTML=r?ICON[wxIcon(r)]+'<span>'+tF(r.t)+'</span>':'';b.el.setAttribute('aria-label','Počasí '+WP[b.i].n);b.el.dataset.ok=r?1:''})}
+ const DAYN=['neděle','pondělí','úterý','středa','čtvrtek','pátek','sobota'];
+ const dayLab=k=>{const d=new Date();d.setDate(d.getDate()+k);return k===0?'Dnes':k===1?'Zítra':DAYN[d.getDay()].slice(0,2)+' '+d.getDate()+'.'};
+ function wxDraw(){
+  wxBadges();
+  if(!wxEl.classList.contains('on'))return;
+  const pB=$('#wxP'),dB=$('#wxD'),L=$('#wxL'),N=$('#wxN');
+  pB.textContent='';WP.forEach((p,i)=>{const b=document.createElement('button');b.textContent=p.n;b.setAttribute('aria-pressed',i===wxPt);b.addEventListener('click',()=>{wxPt=i;wxDraw()});pB.append(b)});
+  dB.textContent='';for(let k=0;k<5;k++){const b=document.createElement('button');b.textContent=dayLab(k);b.setAttribute('aria-pressed',k===wxDay);b.addEventListener('click',()=>{wxDay=k;wxDraw()});dB.append(b)}
+  L.textContent='';
+  const p=WP[wxPt];$('#wxT').textContent=`${p.n} · ${fmt(p.e)} m`;
+  if(!WX){L.textContent=wxBusy?'Načítám předpověď…':wxErr||'';N.textContent='';return}
+  const day=new Date();day.setHours(0,0,0,0);day.setDate(day.getDate()+wxDay);const end=new Date(day);end.setDate(end.getDate()+1);
+  const rows=WX.pts[wxPt].filter(r=>r.d>=day&&r.d<end&&r.d.getHours()>=7&&r.d.getHours()<=18);
+  if(!rows.length){L.textContent='Pro tento den předpověď nemám.';}
+  const sum=rows.length?(()=>{const tmin=Math.min(...rows.map(r=>r.t)),tmax=Math.max(...rows.map(r=>r.t)),sn=rows.reduce((a,r)=>a+(r.sf||0),0)*.7,rn=rows.reduce((a,r)=>a+Math.max(0,(r.tp||0)-(r.sf||0)),0),gmax=Math.max(...rows.map(r=>r.g||0))*3.6;
+   const bits=[`${tF(tmin)} až ${tF(tmax)}`];if(sn>=.5)bits.push(`nový sníh asi ${Math.round(sn)} cm`);if(rn>=.3)bits.push(`déšť ${rn.toLocaleString('cs-CZ',{maximumFractionDigits:1})} mm`);if(gmax>=40)bits.push(`nárazy až ${Math.round(gmax)} km/h`);return bits.join(' · ')})():'';
+  if(sum){const s=document.createElement('div');s.className='wxs';s.textContent=sum;L.append(s)}
+  for(const r of rows){
+   const d=document.createElement('div');d.className='wxr'+(r.om?' om':'');
+   const sn=(r.sf||0)*.7,rn=Math.max(0,(r.tp||0)-(r.sf||0));
+   const pr=sn>=.2?`${sn.toLocaleString('cs-CZ',{maximumFractionDigits:1})} cm`:rn>=.1?`${rn.toLocaleString('cs-CZ',{maximumFractionDigits:1})} mm`:'';
+   d.innerHTML=`<b></b><i>${ICON[wxIcon(r)]}</i><strong></strong><span class="pr"></span><span class="wd"></span>`;
+   d.querySelector('b').textContent=String(r.d.getHours()).padStart(2,'0')+':00';
+   d.querySelector('strong').textContent=tF(r.t);
+   d.querySelector('.pr').textContent=pr;
+   d.querySelector('.wd').textContent=hasV(r.g)?Math.round(r.g*3.6)+' km/h':'';
+   L.append(d);
+  }
+  const at=new Date(WX.t).toLocaleTimeString('cs-CZ',{hour:'2-digit',minute:'2-digit'});
+  const gu=WX.geoUntil?new Date(WX.geoUntil):null;
+  N.textContent=`Model C-LAEF 1 km od GeoSphere Austria${gu?`, do ${DAYN[gu.getDay()]} ${String(gu.getHours()).padStart(2,'0')}:00`:''}, potom Open-Meteo (světlejší řádky). Teplota je přepočtená na výšku místa. Srážky: sníh v cm, déšť v mm. Vítr = nárazy. Načteno ${at}${wxBusy?', obnovuji…':''}.`;
+ }
+ function openWx(i){if(i!=null)wxPt=i;info.classList.remove('on');wxEl.classList.add('on');wxDraw();wxLoad(false)}
+ $('#wxB').addEventListener('click',()=>{if(wxEl.classList.contains('on'))wxEl.classList.remove('on');else openWx()});
+ $('#wxX').addEventListener('click',()=>wxEl.classList.remove('on'));
+ wxLoad(false);setInterval(()=>wxLoad(false),30*60e3);
 
  // ---- track analysis shared by GPX and live GPS ----
  const segD=(px,pz,a,b)=>{const dx=b[0]-a[0],dz=b[1]-a[1],l=dx*dx+dz*dz||1;let t=((px-a[0])*dx+(pz-a[1])*dz)/l;t=Math.max(0,Math.min(1,t));return Math.hypot(px-a[0]-dx*t,pz-a[1]-dz*t)};
@@ -676,6 +801,7 @@ function init(F){
   const w=wrap.clientWidth,h=wrap.clientHeight;
   const place=(el,p)=>{v.copy(p).project(camera);if(v.z>1||Math.abs(v.x)>1.1||Math.abs(v.y)>1.1){el.style.visibility='hidden';return}el.style.visibility='';el.style.transform=`translate(${(v.x+1)/2*w}px,${(1-v.y)/2*h}px) translate(-50%,calc(-100% - 6px))`};
   lbls.forEach(l=>{if(l.road&&!xOn.roads){l.el.style.visibility='hidden';return}place(l.el,l.v)});
+  for(const b of wbs){if(!xOn.wx){b.el.style.visibility='hidden';continue}v.copy(b.v).project(camera);if(v.z>1||Math.abs(v.x)>1.05||Math.abs(v.y)>1.05){b.el.style.visibility='hidden';continue}b.el.style.visibility='';b.el.style.transform=`translate(${(v.x+1)/2*w}px,${(1-v.y)/2*h}px) translate(-50%,-100%)`}
   for(const b of badges){const g=b.grp.startsWith('park')?'park':'bus';if(!xOn[g]||(!b.always&&camera.position.distanceTo(b.v)>520)){b.el.style.visibility='hidden';continue}v.copy(b.v).project(camera);if(v.z>1||Math.abs(v.x)>1.05||Math.abs(v.y)>1.05){b.el.style.visibility='hidden';continue}b.el.style.visibility='';b.el.style.transform=`translate(${(v.x+1)/2*w}px,${(1-v.y)/2*h}px) translate(-50%,-50%)`}
   if(cur)place(sel,cur.center);
   if(maxLbl.style.display!=='none')place(maxLbl,maxPos);
