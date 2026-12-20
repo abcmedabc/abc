@@ -690,7 +690,7 @@ function init(F){
  requestAnimationFrame(loop);
 }
 
-if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+if('serviceWorker' in navigator){const had=!!navigator.serviceWorker.controller;let done=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had&&!done){done=true;location.reload()}});addEventListener('load',()=>navigator.serviceWorker.register('sw.js').then(r=>r.update()).catch(()=>{}))}
 start().catch(err=>{console.error(err);loading.textContent='3D mapu se nepodařilo načíst. Zkus stránku obnovit.'});
 }
 </script>
