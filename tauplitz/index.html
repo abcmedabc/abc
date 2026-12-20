@@ -160,7 +160,7 @@ const DIFF={b:'lehká (modrá)',r:'středně těžká (červená)',k:'těžká (
 const COL={b:0x1d6fe0,r:0xe0262b,k:0x15181c,f:0xf29d00,n:0x1f9d55};
 const CSSC={b:'var(--b)',r:'var(--r)',k:'var(--k)',f:'var(--f)',n:'var(--n)'};
 const LIFT={gondola:['Kabinová lanovka','chair',12],chair_lift:['Sedačková lanovka','chair',8],'t-bar':['Kotvový vlek','drag',3.5],platter:['Talířový vlek','drag',3],rope_tow:['Lanový vlek','drag',2],magic_carpet:['Pás pro děti','drag',.8],drag_lift:['Vlek','drag',3]};
-const APP_VER='19 · 20. 12. 2026 10:06';
+const APP_VER='20 · 20. 12. 2026 10:24';
 const EX=1.3,BASE=700,U=10; // 1 unit = 10 m
 const fmt=n=>Math.round(n).toLocaleString('cs-CZ');
 let D,N,HG,WU,HU,MX,MZ;
@@ -785,7 +785,7 @@ function init(F){
  const meRing=new THREE.Mesh(new THREE.RingGeometry(1.7,2.4,28),new THREE.MeshBasicMaterial({color:0xffffff,side:THREE.DoubleSide}));meRing.rotation.x=-Math.PI/2;meRing.position.y=.6;
  const acc=new THREE.Mesh(new THREE.CircleGeometry(1,40),new THREE.MeshBasicMaterial({color:0x1a73e8,transparent:true,opacity:.18,depthWrite:false,side:THREE.DoubleSide}));acc.rotation.x=-Math.PI/2;acc.position.y=.5;
  const stem=new THREE.Mesh(new THREE.CylinderGeometry(.15,.15,2.2,6),new THREE.MeshBasicMaterial({color:0x1a73e8}));stem.position.y=1.1;
- const meIcon=new THREE.Group();meIcon.add(meRing,stem,meDot);meG.add(acc,meIcon);meG.visible=false;scene.add(meG);
+ const meIcon=new THREE.Group();meG.add(acc,meIcon);meG.visible=false;scene.add(meG);
  const meEl=document.createElement('div');meEl.className='me';meEl.innerHTML='<i></i><b></b>';meEl.style.display='none';labels.append(meEl);
  const panel=$('#speed'),gpsB=$('#gpsB');
  function refreshLive(force){
