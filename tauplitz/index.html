@@ -29,7 +29,7 @@ button:focus-visible{outline:3px solid #ffb703;outline-offset:2px}
 #chips::-webkit-scrollbar{display:none}
 .chip,.btn{flex:none;display:inline-flex;align-items:center;gap:7px;min-height:40px;padding:0 13px;border-radius:20px;border:0;background:rgba(255,255,255,.94);color:#0c1b2a;font-size:14px;font-weight:500;box-shadow:0 1px 4px rgba(0,0,0,.2)}
 .chip[aria-pressed=false]{opacity:.55;text-decoration:line-through}
-#openB[aria-pressed=false]{opacity:1;text-decoration:none}#openB[aria-pressed=true]{background:#0c1b2a;color:#fff}
+#openB[data-m="1"]{background:#0c1b2a;color:#fff}
 .dot{width:12px;height:12px;border-radius:50%;flex:none}
 #bar{position:absolute;left:10px;right:10px;bottom:10px;display:flex;gap:8px;align-items:center}
 #bar .sp{flex:1}
@@ -68,6 +68,10 @@ button:focus-visible{outline:3px solid #ffb703;outline-offset:2px}
 #iD a{color:inherit}
 #iG{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-top:8px;font-size:14px;font-variant-numeric:tabular-nums}
 #iG:empty{display:none}
+.pickl{display:flex;flex-direction:column;margin-top:4px}
+.pickl button{display:flex;align-items:center;gap:10px;min-height:44px;padding:6px 2px;border:0;border-top:1px solid color-mix(in srgb,var(--ink) 12%,transparent);background:none;color:var(--ink);text-align:start;font-size:15px}
+.pickl .pn{flex:1;font-weight:600}
+.pickl small{color:var(--mut);font-size:13px}
 #copy{min-height:36px;padding:0 12px;border-radius:18px;border:1px solid color-mix(in srgb,var(--ink) 25%,transparent);background:transparent;color:var(--ink);font-size:14px}
 #close{position:absolute;top:6px;right:6px;width:40px;height:40px;border:0;border-radius:20px;background:transparent;color:var(--ink);font-size:24px;line-height:1}
 </style>
@@ -75,7 +79,7 @@ button:focus-visible{outline:3px solid #ffb703;outline-offset:2px}
   <div id="loading">Načítám terén…</div>
   <div id="labels"></div>
   <div id="chips">
-    <button class="chip" id="openB" aria-pressed="false"><span class="dot" style="background:repeating-linear-gradient(90deg,#e0262b 0 3px,transparent 3px 5px);border-radius:2px;height:5px"></span>Skrýt zavřené</button>
+    <button class="chip" id="openB" data-m="0" aria-label="Jak ukazovat zavřené tratě, klepnutím přepneš"><span class="dot" style="background:repeating-linear-gradient(90deg,#e0262b 0 3px,transparent 3px 5px);border-radius:2px;height:5px"></span><span id="openT">Zavřené: tečkovaně</span></button>
     <button class="chip" data-g="b" aria-pressed="true"><span class="dot" style="background:var(--b)"></span>Lehké</button>
     <button class="chip" data-g="r" aria-pressed="true"><span class="dot" style="background:var(--r)"></span>Střední</button>
     <button class="chip" data-g="k" aria-pressed="true"><span class="dot" style="background:var(--k)"></span>Těžké</button>
@@ -300,7 +304,7 @@ function init(F){
   scene.add(grp);
   const e0=elev(a[0],a[1]),e1=elev(b[0],b[1]);
   const occ=L.o&&L.t==='chair_lift'?L.o+'sedačková lanovka':L.o&&L.t==='gondola'?L.o+'místná kabinová lanovka':kname;
-  const it={ends:[raw[0],raw[raw.length-1]],carr,n:L.n||kname,kind:'lift',t:L.t,k:occ,grp,mats:dm?[cm,dm]:[cm],len:plen(L.p),drop:Math.abs(e1-e0),top:Math.max(e0,e1),center:path[Math.floor(path.length/2)].clone()};
+  const it={line:raw,ends:[raw[0],raw[raw.length-1]],carr,n:L.n||kname,kind:'lift',t:L.t,k:occ,grp,mats:dm?[cm,dm]:[cm],len:plen(L.p),drop:Math.abs(e1-e0),top:Math.max(e0,e1),center:path[Math.floor(path.length/2)].clone()};
   pk.userData.it=it;pick.push(pk);items.push(it);groups[grpName].push(it);
  }
 
@@ -376,7 +380,21 @@ function init(F){
   $('#iD').textContent=desc||'';
   info.classList.add('on');
  }
- function dim(it){items.forEach(o=>{o.mats[0].opacity=(!it||o===it?1:.25)*(o.kind==='lift'&&o.closed?.4:1);if(o.mats[1])o.mats[1].opacity=(!it||o===it?.85:.2)*(o.kind==='lift'&&o.closed?.4:1)})}
+ const itemName=it=>it.kind==='lift'?it.n:it.kind==='nordic'?(it.n||'Běžecká trať'):(it.n||(it.no?'Sjezdovka '+it.no:'Sjezdovka'));
+ const itemDot=it=>it.kind==='lift'?(it.t==='gondola'?'#c8102e':LIFT[it.t]?.[1]==='chair'?'#22262b':'#59616b'):CSSC[it.c];
+ const itemType=it=>it.kind==='lift'?it.k:it.kind==='nordic'?'běžky':DIFF[it.c].split(' (')[0]+' sjezdovka';
+ function chooser(list){
+  cur=null;sel.style.display='none';dim(null);
+  show('Co jsi chtěl vybrat?',null,'','');
+  const d=$('#iD');d.textContent='';
+  const box=document.createElement('div');box.className='pickl';
+  list.forEach(it=>{const b=document.createElement('button');const dt=document.createElement('span');dt.className='dot';dt.style.background=itemDot(it);if(it.kind==='lift')dt.style.borderRadius='3px';
+   const t=document.createElement('span');t.className='pn';t.textContent=itemName(it);const s=document.createElement('small');s.textContent=itemType(it)+(isC(it)?' · zavřeno':'');
+   b.append(dt,t,s);b.addEventListener('click',()=>{openItem(it);focusOn(it.center,320)});box.append(b)});
+  d.append(box);
+ }
+ function isC(o){return !!o.closed&&closedMode!==2}
+ function dim(it){items.forEach(o=>{o.mats[0].opacity=(!it||o===it?1:.25)*(o.kind==='lift'&&isC(o)?.4:1);if(o.mats[1])o.mats[1].opacity=(!it||o===it?.85:.2)*(o.kind==='lift'&&isC(o)?.4:1)})}
  function openItem(it,x,z){
   cur=it;
   if(it.kind==='lift'){
@@ -418,21 +436,24 @@ function init(F){
   ptr.set((e.clientX-r.left)/r.width*2-1,-((e.clientY-r.top)/r.height)*2+1);
   ray.setFromCamera(ptr,camera);
   const th=null;
-  const hit=ray.intersectObjects(pick,false).find(h=>h.object.userData.it.grp.visible&&(!th||h.distance<th.distance+15));
-  const p=hit?hit.point:th?.point;
-  if(hit)openItem(hit.object.userData.it,p.x,p.z);
-  else closeInfo();
+  const hits=ray.intersectObjects(pick,false).filter(h=>h.object.userData.it.grp.visible);
+  if(!hits.length)return closeInfo();
+  const p=hits[0].point,seen=new Map();
+  for(const h of hits){const it=h.object.userData.it;if(seen.has(it))continue;const L=it.line||it.p;let d=1e9;for(let k=1;k<L.length;k++)d=Math.min(d,segD(p.x,p.z,L[k-1],L[k]));seen.set(it,d)}
+  const c=[...seen].sort((a,b)=>a[1]-b[1]);const lim=Math.max(c[0][1]+3,5);
+  const near=c.filter(([,d])=>d<=lim).slice(0,6).map(([it])=>it);
+  if(near.length===1)openItem(near[0],p.x,p.z);else chooser(near);
  });
 
  // filters + open/closed status
  const chipOn={b:true,r:true,k:true,f:true,chair:true,drag:true,n:false};
- let onlyOpen=false,statusOk=false,statusAt=null,statusMsg='';
+ let closedMode=0,statusOk=false,statusAt=null,statusMsg='';
  const STATUS_URL='https://raw.githubusercontent.com/abcmedabc/abc/data-tauplitz/tauplitz-status.json';
  function applyVis(){
   for(const [g,list] of Object.entries(groups))for(const it of list){
-   const vis=chipOn[g]&&!(onlyOpen&&it.closed);it.grp.visible=vis;if(!vis&&cur===it)closeInfo();
-   if(it.solid){it.solid.visible=!it.closed;it.dots.visible=!!it.closed}
-   if(it.carr)it.carr.forEach(c=>{c.m.visible=!it.closed;c.stop=!!it.closed});
+   const vis=chipOn[g]&&!(closedMode===1&&it.closed);it.grp.visible=vis;if(!vis&&cur===it)closeInfo();
+   const c0=isC(it);if(it.solid){it.solid.visible=!c0;it.dots.visible=c0}
+   if(it.carr)it.carr.forEach(c=>{c.m.visible=!c0;c.stop=c0});
   }
   dim(cur);
  }
@@ -442,7 +463,10 @@ function init(F){
   const on=b.getAttribute('aria-pressed')!=='true';b.setAttribute('aria-pressed',on);chipOn[b.dataset.g]=on;applyVis();
  }));
  const openB=$('#openB');
- openB.addEventListener('click',()=>{onlyOpen=!onlyOpen;openB.setAttribute('aria-pressed',onlyOpen);applyVis()});
+ const CM=['Zavřené: tečkovaně','Zavřené: skrýt','Zavřené: normálně'];
+ const setCM=m=>{closedMode=m;$('#openT').textContent=CM[m];openB.dataset.m=m;try{localStorage.setItem('tauplitz-zavrene',m)}catch{}applyVis()};
+ openB.addEventListener('click',()=>setCM((closedMode+1)%3));
+ try{const s=+localStorage.getItem('tauplitz-zavrene');if(s>0&&s<3){closedMode=s;$('#openT').textContent=CM[s];openB.dataset.m=s}}catch{}
  const norm=s=>(s||'').toLowerCase().replace(/ß/g,'ss').replace(/ä/g,'a').replace(/ö/g,'o').replace(/ü/g,'u');
  const liftKey=s=>{let t=norm(s).replace(/\b(bergbahn|sesselbahn|gondelbahn|seilbahn)\b/g,' ');const rm=t.match(/\b(i{1,3}|iv)\s*$/);const roman=rm?rm[1]:'';t=t.replace(/\b(i{1,3}|iv)\s*$/,'').replace(/bahn\b/g,'').replace(/lift\b/g,'').replace(/[^a-z]/g,'');return{t,roman}};
  const pisteKey=s=>{const m=norm(s).match(/^\s*(\d+[a-z]?)\s+(.*)$/);let t=(m?m[2]:norm(s));const rm=t.match(/\b(i{1,3}|iv)\s*$/);const roman=rm?rm[1]:'';t=t.replace(/\b(i{1,3}|iv)\s*$/,'').replace(/pisten?|piste/g,'').replace(/[^a-z]/g,'');return{no:m?m[1]:null,name:t,roman}};
