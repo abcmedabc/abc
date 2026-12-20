@@ -6,6 +6,9 @@ on:
   schedule:
     - cron: '4,19,34,49 6-16 * 1-4,11,12 *'
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['tauplitz/**', '.github/workflows/tauplitz-status.yml']
 permissions:
   contents: write
 concurrency:
