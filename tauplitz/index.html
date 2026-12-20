@@ -159,7 +159,7 @@ const DIFF={b:'lehká (modrá)',r:'středně těžká (červená)',k:'těžká (
 const COL={b:0x1d6fe0,r:0xe0262b,k:0x15181c,f:0xf29d00,n:0x1f9d55};
 const CSSC={b:'var(--b)',r:'var(--r)',k:'var(--k)',f:'var(--f)',n:'var(--n)'};
 const LIFT={gondola:['Kabinová lanovka','chair',12],chair_lift:['Sedačková lanovka','chair',8],'t-bar':['Kotvový vlek','drag',3.5],platter:['Talířový vlek','drag',3],rope_tow:['Lanový vlek','drag',2],magic_carpet:['Pás pro děti','drag',.8],drag_lift:['Vlek','drag',3]};
-const APP_VER='14 · 20. 12. 2026 09:11';
+const APP_VER='15 · 20. 12. 2026 09:13';
 const EX=1.3,BASE=700,U=10; // 1 unit = 10 m
 const fmt=n=>Math.round(n).toLocaleString('cs-CZ');
 let D,N,HG,WU,HU,MX,MZ;
@@ -441,10 +441,9 @@ function init(F){
   }else{
    const pd=pisteDesc(it);
    show(it.n||(it.no?'Sjezdovka '+it.no:'Sjezdovka'),CSSC[it.c],[it.no?'č. '+it.no:null,DIFF[it.c]].filter(Boolean).join(' · '),pd.text);
-   if(pd.src){const a=document.createElement('a');a.href=pd.src[1];a.target='_blank';a.rel='noopener';a.textContent=pd.src[0];const d=$('#iD');d.append(' Zdroj: ',a,'.')}
   }
   if(!statusOk&&statusMsg&&it.kind!=='nordic')$('#iD').append(' '+statusMsg);
-  if(statusOk&&it.kind!=='nordic')$('#iD').append((it.closed?' Teď zavřeno.':' Podle areálu otevřeno.')+` Stav z ${statusAt.toLocaleTimeString('cs-CZ',{hour:'2-digit',minute:'2-digit'})}.`);
+  if(statusOk&&it.kind!=='nordic')$('#iD').append((it.closed?' Teď zavřeno.':' Otevřeno.'));
   setGps(x,z);
   sel.textContent=it.n||(it.no?'Sjezdovka '+it.no:'Sjezdovka');sel.style.display='';
   dim(it);
@@ -551,17 +550,16 @@ function init(F){
   ots:['recenze na OnTheSnow','https://www.onthesnow.co.uk/styria/tauplitzalm/ski-resort.html'],
   so:['recenze na snow-online','https://www.snow-online.com/ski-resort/tauplitz-bad-mitterndorf_advanced-skiers.html']};
  const REV=[
-  {re:/gipfel/i,t:'Krátká trať od vrcholu Lawinensteinu. Testeři skiresort.info chválí, že je odtud za dobrého počasí vidět na Dachstein.',s:'sr'},
-  {re:/lawinenstein/i,t:'Podle testu skiresort.info nejlepší sjezdovky areálu: široké svahy pod Lawinensteinem, které v roce 2017 ještě rozšířili o další variantu.',s:'sr'},
-  {re:/umfahrung/i,t:'Lehčí objížďka strmého černého úseku Mittersteinpiste, vede až k mezistanici Mittersteinbahn.',s:null},
-  {re:/mitterstein.*ab mittel/i,t:'Spodní část Mittersteinpiste od mezistanice k dolní stanici lanovky u Bad Mitterndorfu.',s:null},
-  {re:/mitterstein/i,c:'k',t:'Podle testu skiresort.info nejtěžší sjezdovka areálu: asi 1 km a 350 m převýšení prudce dolů podél druhé sekce Mittersteinbahn.',s:'sr'},
-  {re:/verbindung|bad mitterndorf/i,t:'Test skiresort.info ji doporučuje i začátečníkům. Zpátky nahoru se ale jede skibusem, z Bad Mitterndorfu žádná lanovka nevede.',s:'sr'},
-  {re:/talabfahrt|skiweg talab/i,t:'Údolní sjezd do obce Tauplitz. Test skiresort.info ho popisuje jako příjemnou středně těžkou trať, která ale není pro začátečníky. Díky zasněžování bývá otevřený skoro vždy.',s:'sr'},
-  {re:/schneiderkogel/i,t:'Kolem Schneiderkogelu je podle testu skiresort.info hodně nezajištěných svahů s hlubokým sněhem. Mimo upravenou trať jen se znalostí lavinového nebezpečí.',s:'sr'},
-  {re:/./,c:'b',plat:1,t:'Lehké slunné trati na plató Tauplitzalm. Podle jedné recenze na OnTheSnow jsou ale modré dost úzké a úplní začátečníci se na nich můžou cítit nejistě.',s:'ots'},
-  {re:/./,c:'k',t:'Podle recenze na snow-online byly černé i červené trati v dobrém stavu a čekání u lanovek krátké.',s:'so'},
-  {re:/./,c:'f',t:'Neupravovaná skiroute. Tauplitz patří podle testu skiresort.info k nejlepším freeridovým oblastem ve Štýrsku. Jezdi jen s lavinovou výbavou a znalostí terénu.',s:'sr'}];
+  {re:/gipfel/i,t:'Krátká trať od vrcholu, výhled na Dachstein.'},
+  {re:/lawinenstein/i,t:'Široké svahy, nejlépe hodnocené v areálu.'},
+  {re:/umfahrung/i,t:'Lehčí objížďka černé Mittersteinpiste.'},
+  {re:/mitterstein.*ab mittel/i,t:'Spodní část k dolní stanici Mittersteinbahn.'},
+  {re:/mitterstein/i,c:'k',t:'Nejtěžší sjezdovka areálu, prudce podél Mittersteinbahn.'},
+  {re:/verbindung|bad mitterndorf/i,t:'Vhodná i pro začátečníky, nahoru zpět skibusem.'},
+  {re:/talabfahrt|skiweg talab/i,t:'Příjemný údolní sjezd, ne pro úplné začátečníky. Bývá otevřený skoro vždy.'},
+  {re:/schneiderkogel/i,t:'Okolo hodně volného terénu s hlubokým sněhem.'},
+  {re:/./,c:'b',plat:1,t:'Slunná trať na plató, místy dost úzká.'},
+  {re:/./,c:'f',t:'Neupravovaná, jen s lavinovou výbavou.'}];
  const revFor=(it,s)=>REV.find(r=>(!r.c||r.c===it.c)&&r.re.test(r.re.source==='.'?'x':(it.n||''))&&(!r.plat||s.bot>1500))||null;
  function pisteStats(it){
   if(it.stats)return it.stats;
@@ -576,15 +574,13 @@ function init(F){
  }
  const pct=x=>Math.round(x*100)+' %';
  function pisteDesc(it){
-  const s=pisteStats(it),r=revFor(it,s),bits=[];
-  if(r)bits.push(r.t);
-  let num=`Tento úsek: asi ${(s.hz/1000).toLocaleString('cs-CZ',{maximumFractionDigits:1})} km, z ${fmt(s.top)} m do ${fmt(s.bot)} m (převýšení ${fmt(s.drop)} m).`;
-  if(s.hz>150&&s.drop>15)num+=` Průměrný sklon ${pct(s.avg)}, nejprudší místo asi ${pct(s.mx)}.`;
-  num+=s.fr>.55?' Vede lesem.':s.fr<.2?' Vede otevřeným terénem.':' Střídá les a otevřené svahy.';
-  if(s.from||s.to){const t=[s.from?'začíná u '+s.from:null,s.to?'končí u '+s.to:null].filter(Boolean).join(', ');num+=' '+t[0].toUpperCase()+t.slice(1)+'.'}
-  bits.push(num);
-  return{text:bits.join(' '),src:r&&r.s?SRC[r.s]:null};
+  const s=pisteStats(it),r=revFor(it,s);
+  let t=(r?r.t+' ':'')+`${(s.hz/1000).toLocaleString('cs-CZ',{maximumFractionDigits:1})} km, ${fmt(s.top)} → ${fmt(s.bot)} m`;
+  if(s.hz>150&&s.drop>15)t+=`, sklon ${pct(s.avg)}, max ${pct(s.mx)}`;
+  t+=s.fr>.55?', lesem.':s.fr<.2?', otevřeným terénem.':'.';
+  return{text:t,src:null};
  }
+
 
  // ---- weather on the slopes: C-LAEF 1 km from GeoSphere (best model for the Alps in the Počasí project),
  // later hours from the Open-Meteo mix. Temperatures moved to the real height by 0.65 °C per 100 m.
