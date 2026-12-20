@@ -679,7 +679,7 @@ function init(F){
   for(const b of badges){const g=b.grp.startsWith('park')?'park':'bus';if(!xOn[g]||(!b.always&&camera.position.distanceTo(b.v)>520)){b.el.style.visibility='hidden';continue}v.copy(b.v).project(camera);if(v.z>1||Math.abs(v.x)>1.05||Math.abs(v.y)>1.05){b.el.style.visibility='hidden';continue}b.el.style.visibility='';b.el.style.transform=`translate(${(v.x+1)/2*w}px,${(1-v.y)/2*h}px) translate(-50%,-50%)`}
   if(cur)place(sel,cur.center);
   if(maxLbl.style.display!=='none')place(maxLbl,maxPos);
-  if(meG.visible){const d=camera.position.distanceTo(meG.position);meIcon.scale.setScalar(Math.max(1,d/90));
+  if(meG.visible){const d=camera.position.distanceTo(meG.position);meIcon.scale.setScalar(Math.min(2.5,Math.max(1,Math.sqrt(d/150))));
    v.copy(meG.position).project(camera);if(v.z>1||Math.abs(v.x)>1.05||Math.abs(v.y)>1.05)meEl.style.display='none';else{meEl.style.display='';meEl.style.transform=`translate(${(v.x+1)/2*w}px,${(1-v.y)/2*h}px) translate(-50%,-50%)`}}
   else meEl.style.display='none';
   if(follow&&me&&me.inn&&!tween){const tt=new THREE.Vector3(me.x,ground(me.x,me.z),me.z);const d=tt.clone().sub(controls.target).multiplyScalar(.08);controls.target.add(d);camera.position.add(d)}
