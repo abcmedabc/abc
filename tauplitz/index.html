@@ -47,6 +47,10 @@ button:focus-visible{outline:3px solid #ffb703;outline-offset:2px}
 .bdg.park{width:24px;height:24px;border-radius:5px;background:#1a5fb4;font-size:14px}
 .bdg.bus{min-width:30px;height:20px;padding:0 4px;border-radius:10px;background:#2f9e44;font-size:11px}
 .bdg.bus.ski{background:#e8590c}
+.bdg.food{width:26px;height:26px;border-radius:50%;background:#b35c00}
+.bdg.wc{min-width:30px;height:22px;padding:0 4px;border-radius:5px;background:#5f3dc4;font-size:11px}
+#scale{position:absolute;left:12px;bottom:calc(64px + var(--sab));zoom:var(--us,1);font-size:12px;font-weight:600;color:#0c1b2a;pointer-events:none}
+#scale i{display:block;height:6px;border:2px solid #0c1b2a;border-top:0;background:rgba(255,255,255,.6);margin-top:2px}
 #speed{position:absolute;right:10px;top:60px;width:min(300px,calc(100% - 20px));max-height:calc(100% - 140px);overflow:auto;background:var(--card);color:var(--ink);border-radius:14px;padding:12px 14px;box-shadow:0 6px 24px rgba(0,0,0,.28);display:none}
 #speed.on{display:block}
 #speed .big{display:flex;align-items:baseline;gap:8px}
@@ -124,8 +128,11 @@ button:focus-visible{outline:3px solid #ffb703;outline-offset:2px}
     <button class="chip" data-x="roads" aria-pressed="true"><span class="dot" style="background:#f2c230;border-radius:2px;height:5px"></span>Silnice</button>
     <button class="chip" data-x="park" aria-pressed="true"><span class="dot" style="background:#1a5fb4;border-radius:3px"></span>Parkoviště</button>
     <button class="chip" data-x="bus" aria-pressed="true"><span class="dot" style="background:#e8590c"></span>Skibus</button>
+    <button class="chip" data-x="food" aria-pressed="true"><span class="dot" style="background:#b35c00"></span>Jídlo</button>
+    <button class="chip" data-x="wc" aria-pressed="true"><span class="dot" style="background:#5f3dc4;border-radius:3px"></span>WC</button>
     <button class="chip" data-x="wx" aria-pressed="true"><span class="dot" style="background:#f6b400"></span>Počasí</button>
   </div>
+  <div id="scale" aria-hidden="true"><span id="scT"></span><i id="scB"></i></div>
   <div id="hint">Táhni pro otočení, dvěma prsty přibliž. GPS zapne rychloměr.</div>
   <div id="bar">
     <button class="btn" id="gpsB">GPS</button>
@@ -170,7 +177,7 @@ const DIFF={b:'lehká (modrá)',r:'středně těžká (červená)',k:'těžká (
 const COL={b:0x1d6fe0,r:0xe0262b,k:0x15181c,f:0xf29d00,n:0x1f9d55};
 const CSSC={b:'var(--b)',r:'var(--r)',k:'var(--k)',f:'var(--f)',n:'var(--n)'};
 const LIFT={gondola:['Kabinová lanovka','chair',12],chair_lift:['Sedačková lanovka','chair',8],'t-bar':['Kotvový vlek','drag',3.5],platter:['Talířový vlek','drag',3],rope_tow:['Lanový vlek','drag',2],magic_carpet:['Pás pro děti','drag',.8],drag_lift:['Vlek','drag',3]};
-const APP_VER='27 · 21. 12. 2026 09:35';
+const APP_VER='29 · 21. 12. 2026 13:48';
 const SZ={l:1,u:1};try{const s=JSON.parse(localStorage.getItem('tauplitz-velikost')||'{}');if(s.l>=.6&&s.l<=2.2)SZ.l=s.l;if(s.u>=.7&&s.u<=1.6)SZ.u=s.u}catch{}
 const applySize=()=>{document.documentElement.style.setProperty('--ls',SZ.l);document.documentElement.style.setProperty('--us',SZ.u)};applySize();
 const EX=1.3,BASE=700,U=10; // 1 unit = 10 m
@@ -289,6 +296,26 @@ function init(F){
  F.labels.forEach(l=>l.p=[l.p[0]/U,l.p[1]/U]);
  F.labels=F.labels.filter(l=>!/see$/.test(l.n));
  const lines=[...F.pistes.map(p=>({...p,kind:'piste'})),...F.nordic.map(p=>({...p,c:'n',kind:'nordic'}))];
+ // smooth curves through the OSM points (centripetal Catmull-Rom keeps it from overshooting)
+ function smooth(p,step){
+  if(p.length<3)return resample(p,step);
+  const cv=new THREE.CatmullRomCurve3(p.map(q=>new THREE.Vector3(q[0],0,q[1])),false,'centripetal');
+  return cv.getSpacedPoints(Math.max(2,Math.round(cv.getLength()/step))).map(v=>({x:v.x,z:v.z}));
+ }
+ // white chevrons on the piste pointing downhill
+ const arrowM=bmat(0xffffff,.95,-6);
+ function arrows(pts,w){
+  const P=[];const n=pts.length;if(n<14)return null;
+  for(let i=6;i<n-6;i+=20){
+   const a=pts[i-3],b=pts[i+3];const ea=ground(a.x,a.z),eb=ground(b.x,b.z);if(Math.abs(ea-eb)<.15)continue;
+   let dx=b.x-a.x,dz=b.z-a.z;if(eb>ea){dx=-dx;dz=-dz}const l=Math.hypot(dx,dz)||1;dx/=l;dz/=l;const px=-dz,pz=dx;
+   const c=pts[i],y=ground(c.x,c.z)+.8,s=w*.42;
+   const tip=[c.x+dx*s*1.1,c.z+dz*s*1.1],L=[c.x-dx*s*.5+px*s,c.z-dz*s*.5+pz*s],R=[c.x-dx*s*.5-px*s,c.z-dz*s*.5-pz*s],M=[c.x+dx*s*.1,c.z+dz*s*.1];
+   const yy=q=>Math.max(ground(q[0],q[1]),y-.8)+.85;
+   for(const [u,v,w2] of [[tip,L,M],[tip,M,R]])P.push(u[0],yy(u),u[1],v[0],yy(v),v[1],w2[0],yy(w2),w2[1]);
+  }
+  if(!P.length)return null;const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));return new THREE.Mesh(g,arrowM);
+ }
  // piste numbers as small signs that keep their size on screen and hide behind hills
  const numTex={};
  function numSprite(txt,col){
@@ -302,13 +329,14 @@ function init(F){
  const numPlaced=[],numSprites=[];
  const NUMC={b:'#1d6fe0',r:'#e0262b',k:'#15181c',f:'#e08a00'};
  for(const p of lines){
-  const pts=resample(p.p,1.2);
+  const pts=smooth(p.p,1.2);
   const grp=new THREE.Group(),w=p.c==='n'?1.6:2.4;
   const em=bmat(0xffffff,.85,-2),cm=bmat(COL[p.c],1,-4);
   const solid=new THREE.Group(),dots=new THREE.Group();
   solid.add(new THREE.Mesh(ribbon(pts,w+1.4,.5),em),new THREE.Mesh(ribbon(pts,w,.6),cm));
   for(let i=0;i<pts.length-1;i+=4){const seg=pts.slice(i,i+3);if(seg.length>1)dots.add(new THREE.Mesh(ribbon(seg,w+1.4,.5),em),new THREE.Mesh(ribbon(seg,w,.6),cm))}
   dots.visible=false;grp.add(solid,dots);
+  if(p.c!=='n'){const ar=arrows(pts,w);if(ar)grp.add(ar)}
   const pk=new THREE.Mesh(ribbon(pts,12,1),pickMat);grp.add(pk);
   scene.add(grp);
   const m=pts[Math.floor(pts.length/2)];
@@ -317,6 +345,47 @@ function init(F){
   if(p.no&&p.c!=='n'&&pts.length>8){const q=pts[Math.floor(pts.length/2)];
    if(!numPlaced.some(o=>o.no===p.no&&Math.hypot(o.x-q.x,o.z-q.z)<110)){numPlaced.push({no:p.no,x:q.x,z:q.z});const s=numSprite(String(p.no),NUMC[p.c]);s.position.set(q.x,ground(q.x,q.z)+3,q.z);grp.add(s);numSprites.push(s)}}
   if(p.c==='n')grp.visible=false;
+ }
+
+ // ---- detailed lift models: towers, stations, chairs (with bubbles where the lift has them), gondolas, T-bars ----
+ function merge(parts){ // parts: [geometry, hexColor]; one mesh with vertex colours
+  const P=[],N=[],C=[];const col=new THREE.Color();
+  for(const [g0,hex] of parts){const g=g0.index?g0.toNonIndexed():g0;g.computeVertexNormals();col.setHex(hex);const p=g.attributes.position.array,n=g.attributes.normal.array;for(let i=0;i<p.length;i+=3){P.push(p[i],p[i+1],p[i+2]);N.push(n[i],n[i+1],n[i+2]);C.push(col.r,col.g,col.b)}}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(N,3));g.setAttribute('color',new THREE.Float32BufferAttribute(C,3));return g;
+ }
+ const B=(w,h,d,x=0,y=0,z=0,rx=0)=>{const g=new THREE.BoxGeometry(w,h,d);if(rx)g.rotateX(rx);g.translate(x,y,z);return g};
+ const Cy=(r1,r2,h,x=0,y=0,z=0,seg=8)=>{const g=new THREE.CylinderGeometry(r1,r2,h,seg);g.translate(x,y,z);return g};
+ const vmat=new THREE.MeshLambertMaterial({vertexColors:true});
+ const STEEL=0x7d858f,DARK=0x2b2f35,GRIP=0x4a525c;
+ const chairGeo={},chairBub={};
+ function chairModel(seats,bubble){
+  const k=seats+(bubble?'b':'');if(chairGeo[k])return k;
+  const W=.26*seats+.1,h=1.5;
+  const parts=[[B(.22,.18,.3,0,0,0),GRIP],[Cy(.06,.06,h,0,-h/2,0,6),STEEL],[B(W,.06,.08,0,-h,0),STEEL],
+   [B(W,.09,.5,0,-h-.12,.18),0x2a3a55],[B(W,.5,.07,0,-h+.15,-.07,-.25),0x2a3a55],
+   [B(.05,.5,.05,-W/2,-h-.15,.05),STEEL],[B(.05,.5,.05,W/2,-h-.15,.05),STEEL],
+   [B(W*.9,.04,.04,0,-h+.32,.55),STEEL],[B(.04,.04,.55,-W*.45,-h+.32,.3),STEEL],[B(.04,.04,.55,W*.45,-h+.32,.3),STEEL],
+   [B(W*.85,.04,.12,0,-h-.55,.55),STEEL]];
+  chairGeo[k]=merge(parts);
+  if(bubble){const g=new THREE.CylinderGeometry(.62,.62,W,16,1,true,-Math.PI*.15,Math.PI*1.05);g.rotateZ(Math.PI/2);g.translate(0,-h+.05,.2);chairBub[k]=g}
+  return k;
+ }
+ const bubM=new THREE.MeshLambertMaterial({color:0x3a6ea8,transparent:true,opacity:.45,side:THREE.DoubleSide,depthWrite:false});
+ const gonGeo=merge([[B(.22,.18,.3,0,0,0),GRIP],[Cy(.07,.07,1.1,0,-.55,0,6),STEEL],[B(.9,.06,.3,0,-1.1,0),STEEL],
+  [B(1.25,.55,1.15,0,-1.75,0),0xc8102e],[B(1.27,.6,1.17,0,-2.32,0),0x22303f],[B(1.25,.12,1.15,0,-2.68,0),0xc8102e],
+  [B(1.15,.1,1.05,0,-1.42,0),0xb9c1c9],[B(.04,.6,.02,0,-2.32,.59),0x9aa3ad],[B(.04,.6,.02,0,-2.32,-.59),0x9aa3ad]]);
+ const tbarGeo=h=>merge([[B(.16,.14,.2,0,0,0),GRIP],[Cy(.035,.035,h,0,-h/2,0,5),0x9aa3ad],[B(1.1,.08,.08,0,-h,0),0xd8a400]]);
+ const platGeo=h=>merge([[B(.16,.14,.2,0,0,0),GRIP],[Cy(.035,.035,h,0,-h/2,0,5),0x9aa3ad],[Cy(.28,.28,.06,0,-h,0,12),0x2f6fd0]]);
+ function towerModel(th,span){ // column + crossarm + sheave trains, crossarm along local x
+  return merge([[Cy(.22,.38,th-.4,0,(th-.4)/2,0,8),STEEL],[B(.9,.25,.9,0,.12,0),0x6b6f75],[B(span+.5,.22,.25,0,th-.3,0),STEEL],
+   ...(span>0?[[B(.25,.28,1.1,span/2,th-.05,0),DARK],[B(.25,.28,1.1,-span/2,th-.05,0),DARK]]:[[B(.25,.28,1.1,0,th-.05,0),DARK]]),
+   [B(.08,.9,.08,span/2+.2,th+.3,0),STEEL]]);
+ }
+ function stationModel(top,span,gon){ // along local z the lift runs
+  const w=Math.max(3,span+2.2),l=gon?6:4.5;
+  const roof=new THREE.CylinderGeometry(0,w*.62,1.1,4,1);roof.rotateY(Math.PI/4);roof.scale(1,1,l/w);roof.translate(0,(gon?3.2:2.6)+.55,0);
+  return merge([[B(w,gon?3.2:2.6,l,0,(gon?1.6:1.3),0),gon?0xd9dde2:0x9a7454],[roof,0x3d4249],
+   [Cy(span/2+.6,span/2+.6,.5,0,(gon?3.2:2.6)-.6,top?l/2+.3:-l/2-.3,20),0x5d646c],[B(w*.6,.15,.1,0,1,l/2+.05),0x1d2a3a]]);
  }
 
  // lifts
@@ -337,8 +406,9 @@ function init(F){
   const path=raw.map(([x,z])=>new THREE.Vector3(x,ground(x,z)+th,z));
   raw.forEach(([x,z],i)=>{
    const g=ground(x,z);
-   if(i===0||i===raw.length-1){if(grpName==='chair'){const st=new THREE.Mesh(stG,stM);st.position.set(x,g,z);const b=raw[i?i-1:1];st.rotation.y=Math.atan2(b[0]-x,b[1]-z);grp.add(st)}}
-   else if(th>1){const tw=new THREE.Mesh(towerG,towerM);tw.scale.y=th;tw.position.set(x,g,z);grp.add(tw)}
+   const nb=raw[i?i-1:1],dir=Math.atan2(i?x-nb[0]:nb[0]-x,i?z-nb[1]:nb[1]-z);
+   if(i===0||i===raw.length-1){if(grpName==='chair'){const st=new THREE.Mesh(stationModel(i>0,1.8,L.t==='gondola'),vmat);st.position.set(x,g,z);st.rotation.y=dir+(i?0:0);grp.add(st)}}
+   else if(th>1){const tw=new THREE.Mesh(towerModel(th,grpName==='chair'?1.8:0),vmat);tw.position.set(x,g,z);tw.rotation.y=dir;grp.add(tw)}
   });
   const a=raw[0],b=raw[raw.length-1];let px=-(b[1]-a[1]),pz=b[0]-a[0];const pl=Math.hypot(px,pz)||1;px/=pl;pz/=pl;
   const off=grpName==='chair'?.9:0,sides=off?[1,-1]:[0];
@@ -351,15 +421,18 @@ function init(F){
    const cp=new THREE.CurvePath();
    const op=path.map(v=>new THREE.Vector3(v.x+px*off*sd,v.y,v.z+pz*off*sd));
    for(let i=1;i<op.length;i++)cp.add(new THREE.LineCurve3(op[i-1],op[i]));
-   grp.add(new THREE.Mesh(new THREE.TubeGeometry(cp,op.length*3,grpName==='chair'?.3:.45,4,false),cm));
+   grp.add(new THREE.Mesh(new THREE.TubeGeometry(cp,op.length*3,grpName==='chair'?.13:.16,5,false),cm));
   }
   const carr=[];
   if(grpName==='chair'){
    const gon=L.t==='gondola',n=Math.max(5,Math.round(total/(gon?9:6)));
-   for(const sd of sides)for(let i=0;i<n;i++){const m=new THREE.Mesh(gon?cabG:chairG,gon?cabM:chairM);grp.add(m);const c={m,u:i/n,sd,path,lens,total,ox:px*off*sd,oz:pz*off*sd,hang:gon?1.6:.9};carriers.push(c);carr.push(c)}
+   const ck=gon?null:chairModel(+(L.o||4),!!L.b);
+   for(const sd of sides)for(let i=0;i<n;i++){let m;if(gon)m=new THREE.Mesh(gonGeo,vmat);else{m=new THREE.Group();m.add(new THREE.Mesh(chairGeo[ck],vmat));if(chairBub[ck])m.add(new THREE.Mesh(chairBub[ck],bubM))}
+    grp.add(m);const c={m,u:i/n,sd,path,lens,total,ox:px*off*sd,oz:pz*off*sd,hang:0};carriers.push(c);carr.push(c)}
   }else if(th>1.5){
    const n=Math.max(3,Math.round(total/5)),sh=th-1;
-   for(let i=0;i<n;i++){const m=new THREE.Group();const st=new THREE.Mesh(new THREE.BoxGeometry(.18,sh,.18),chairM);st.position.y=sh/2;const bar=new THREE.Mesh(new THREE.BoxGeometry(1.3,.2,.2),chairM);m.add(st,bar);grp.add(m);const c={m,u:i/n,sd:1,path,lens,total,ox:0,oz:0,hang:sh};carriers.push(c);carr.push(c)}
+   const tg=L.t==='platter'?platGeo(sh):tbarGeo(sh);
+   for(let i=0;i<n;i++){const m=new THREE.Mesh(tg,vmat);grp.add(m);const c={m,u:i/n,sd:1,path,lens,total,ox:0,oz:0,hang:0};carriers.push(c);carr.push(c)}
   }
   const cp=new THREE.CurvePath();for(let i=1;i<path.length;i++)cp.add(new THREE.LineCurve3(path[i-1],path[i]));
   const pk=new THREE.Mesh(new THREE.TubeGeometry(cp,path.length*2,5,5,false),pickMat);grp.add(pk);
@@ -395,7 +468,7 @@ function init(F){
  }
  const nearestLift=(x,z)=>{let best=null,bd=1e9;for(const it of items)if(it.kind==='lift'&&it.ends){for(const e of it.ends){const d=Math.hypot(e[0]-x,e[1]-z);if(d<bd){bd=d;best=it}}}return bd*U<700?`Nejbližší lanovka nebo vlek: ${best.n} (asi ${fmt(Math.round(bd*U/10)*10)} m)`:''};
  const badges=[];
- const badge=(cls,txt,x,z,always,onTap)=>{const el=document.createElement('button');el.className='bdg '+cls;el.textContent=txt;el.addEventListener('click',onTap);labels.append(el);const b={el,v:new THREE.Vector3(x,ground(x,z)+2,z),always,grp:cls};badges.push(b);return b};
+ const badge=(cls,txt,x,z,always,onTap)=>{const el=document.createElement('button');el.className='bdg '+cls;el.textContent=txt;el.addEventListener('click',onTap);labels.append(el);const b={el,v:new THREE.Vector3(x,ground(x,z)+2,z),always,grp:cls,key:cls.startsWith('park')?'park':cls.startsWith('bus')?'bus':cls};badges.push(b);return b};
  for(const p of F.parking||[]){
   const x=p.p[0]/U,z=p.p[1]/U,big=p.a>1500||!!p.n;
   badge('park','P',x,z,big,()=>{
@@ -411,6 +484,17 @@ function init(F){
    cur=null;sel.style.display='none';dim(null);
    show(s.n,s.ski?'#e8590c':'#2f9e44',s.ski?'Zastávka skibusu':'Autobusová zastávka',(s.ski?'Skibus jezdí k lanovce Mittersteinbahn a na Tauplitzalm, se skipasem zdarma. ':'')+nearestLift(x,z));
   });
+ }
+ const POIT={restaurant:'Restaurace',cafe:'Kavárna',fast_food:'Rychlé občerstvení',bar:'Bar',pub:'Hospoda',biergarten:'Pivní zahrádka',alpine_hut:'Horská chata'};
+ for(const o of F.poi||[]){
+  const x=o.p[0]/U,z=o.p[1]/U,high=elev(x,z)>1300;
+  const b=badge(o.k==='wc'?'wc':'food',o.k==='wc'?'WC':'',x,z,high,()=>{
+   cur=null;sel.style.display='none';dim(null);
+   show(o.k==='wc'?(o.n||'WC'):o.n,o.k==='wc'?'#5f3dc4':'#b35c00',o.k==='wc'?'Toalety':[POIT[o.t]||'Občerstvení',o.cu?o.cu.replace(/;/g,', ').replace(/_/g,' '):null].filter(Boolean).join(' · '),
+    (o.oh?'Otevírací doba: '+o.oh+'. ':'')+`Nadmořská výška ${fmt(elev(x,z))} m.`);
+  });
+  if(o.k!=='wc')b.el.innerHTML='<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M7 2v9M5 2v5a2 2 0 0 0 4 0V2M7 11v11M17 2c-2 1-3 4-3 7v4h3v9" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg>';
+  b.el.setAttribute('aria-label',o.n||'WC');
  }
  const alp=(F.roads||[]).filter(r=>r.c==='a');
  if(alp.length){const r=alp[Math.floor(alp.length/2)],q=r.p[Math.floor(r.p.length/2)];const el=document.createElement('div');el.className='lbl';el.textContent='Tauplitzalm-Alpenstraße';const s=document.createElement('small');s.textContent='mýtná';el.append(s);labels.append(el);lbls.push({el,v:new THREE.Vector3(q[0]/U,ground(q[0]/U,q[1]/U)+3,q[1]/U),road:1})}
@@ -545,7 +629,7 @@ function init(F){
   }
   dim(cur);
  }
- const xOn={roads:true,park:true,bus:true,wx:true,num:true,names:true};
+ const xOn={roads:true,park:true,bus:true,wx:true,num:true,names:true,food:true,wc:true};
  document.querySelectorAll('.chip[data-x]').forEach(b=>b.addEventListener('click',()=>{const on=b.getAttribute('aria-pressed')!=='true';b.setAttribute('aria-pressed',on);xOn[b.dataset.x]=on;roadG.visible=xOn.roads;busG.visible=xOn.bus}));
  document.querySelectorAll('.chip[data-g]').forEach(b=>b.addEventListener('click',()=>{
   const on=b.getAttribute('aria-pressed')!=='true';b.setAttribute('aria-pressed',on);chipOn[b.dataset.g]=on;applyVis();
@@ -639,6 +723,7 @@ function init(F){
  const liftBy=re=>items.find(i=>i.kind==='lift'&&re.test(i.n||''));
  const WP=[];
  {const lw=F.labels.find(l=>l.n==='Lawinenstein');if(lw)WP.push({id:'top',n:'Lawinenstein',s:'vrchol',x:lw.p[0],z:lw.p[1]})}
+ {const sk=F.labels.find(l=>l.n==='Schneiderkogel');if(sk)WP.push({id:'sch',n:'Schneiderkogel',s:'vrchol',x:sk.p[0],z:sk.p[1]})}
  {const t2=liftBy(/Tauplitz II/);if(t2){const e=t2.line[t2.line.length-1];WP.push({id:'alm',n:'Tauplitzalm',s:'plató',x:e[0],z:e[1]})}}
  {const m=items.find(i=>i.kind==='lift'&&i.t==='gondola');if(m){const e=m.line[0];WP.push({id:'mit',n:'Mittersteinbahn',s:'dolní stanice',x:e[0],z:e[1]})}}
  {const t1=liftBy(/Tauplitz I$/);if(t1){const e=t1.line[0];WP.push({id:'tau',n:'Tauplitz',s:'obec',x:e[0],z:e[1]})}}
@@ -688,7 +773,7 @@ function init(F){
  const nowRow=rows=>{const n=Date.now();let best=null,bd=1e15;for(const r of rows){const d=Math.abs(r.d-n);if(d<bd){bd=d;best=r}}return bd<3*3600e3?best:null};
  const tF=t=>(Math.round(t)===0?0:Math.round(t)).toString().replace('-','−')+'°';
  // map badges
- const wbs=WP.map((p,i)=>{const el=document.createElement('button');el.className='wxb';el.addEventListener('click',()=>openWx(i));labels.append(el);return{el,i,v:new THREE.Vector3(p.x,ground(p.x,p.z)+(p.id==='top'?9:5),p.z)}});
+ const wbs=WP.map((p,i)=>{const el=document.createElement('button');el.className='wxb';el.addEventListener('click',()=>openWx(i));labels.append(el);return{el,i,v:new THREE.Vector3(p.x,ground(p.x,p.z)+(p.id==='top'||p.id==='sch'?9:5),p.z)}});
  function wxBadges(){wbs.forEach(b=>{const r=WX&&nowRow(WX.pts[b.i]);b.el.innerHTML=r?ICON[wxIcon(r)]+'<span>'+tF(r.t)+'</span>':'';b.el.setAttribute('aria-label','Počasí '+WP[b.i].n);b.el.dataset.ok=r?1:''})}
  const DAYN=['neděle','pondělí','úterý','středa','čtvrtek','pátek','sobota'];
  const dayLab=k=>{const d=new Date();d.setDate(d.getDate()+k);return k===0?'Dnes':k===1?'Zítra':DAYN[d.getDay()].slice(0,2)+' '+d.getDate()+'.'};
@@ -741,9 +826,9 @@ function init(F){
   for(let i=0,j=0;i<n;i++){
    while(j<i&&ll[i][2]-ll[j+1][2]>=5000)j++;
    const dt=(ll[i][2]-ll[j][2])/1000;if(!(dt>=5&&dt<30))continue;
-   let d=0,bad=false;for(let k=j+1;k<=i;k++){if(lift[k]){bad=true;break}d+=hd(ll[k-1],ll[k])}
-   if(bad)continue;
-   const v=d/dt*3.6;if(v<160&&v>maxV){maxV=v;maxI=Math.round((i+j)/2)}
+   let d=0,bad=false,mxs=0;for(let k=j+1;k<=i;k++){if(lift[k]){bad=true;break}const sd=hd(ll[k-1],ll[k]),st=(ll[k][2]-ll[k-1][2])/1000;d+=sd;if(st>0)mxs=Math.max(mxs,sd/st*3.6)}
+   if(bad||i-j<2)continue;
+   const v=d/dt*3.6;if(mxs>v*2+15)continue;if(v<160&&v>maxV){maxV=v;maxI=Math.round((i+j)/2)}
   }
   return{lift,dist,liftD,down,maxV,maxI,moveT,moveD};
  }
@@ -801,6 +886,7 @@ function init(F){
  // ---- live GPS ----
  const day=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
  const KEY=()=>'tauplitz-den-'+day();
+ const RB=[],meT=new THREE.Vector3();
  let LL=[],LP=[],liveA=null,liveTrack=null,watch=null,follow=false,me=null,curV=0,lastDraw=0,wake=null;
  try{LL=JSON.parse(localStorage.getItem(KEY())||'[]');LP=LL.map(mkP)}catch{LL=[];LP=[]}
  const meG=new THREE.Group();
@@ -826,11 +912,17 @@ function init(F){
   const [x,z]=toXZ(pt[0],pt[1]),inn=x>=0&&x<=WU&&z>=0&&z<=HU;
   me={x,z,inn};
   $('#sNote').textContent=inn?(c.accuracy>40?`Slabý signál GPS (±${Math.round(c.accuracy)} m)`:''):'Jsi mimo území mapy, statistiky se počítají dál.';
-  if(inn){meG.visible=true;meG.position.set(x,ground(x,z),z);const r=Math.max(2,Math.min(30,c.accuracy/U));acc.scale.set(r,r,r)}else meG.visible=false;
+  // drop jumps: a fix that would mean more than 140 km/h from the last good one
+  const lastG=RB[RB.length-1];
+  if(lastG&&t>lastG[2]){const vv=hd(lastG,pt)/((t-lastG[2])/1000)*3.6;if(vv>140&&t-lastG[2]<30000){$('#sNote').textContent='Skok v GPS signálu, ignoruji.';return}}
+  if(c.accuracy<=50){RB.push(pt);while(RB.length&&t-RB[0][2]>12000)RB.shift()}
+  if(inn){if(!meG.visible){meG.position.set(x,ground(x,z),z)}meG.visible=true;meT.set(x,ground(x,z),z);const r=Math.max(2,Math.min(30,c.accuracy/U));acc.scale.set(r,r,r)}else meG.visible=false;
   const prev=LL[LL.length-1];
-  let v=c.speed!=null&&c.speed>=0?c.speed*3.6:null;
-  if(v==null&&prev){const dt=(t-prev[2])/1000;if(dt>0)v=hd(prev,pt)/dt*3.6}
-  curV=v||0;
+  // speed from the last ~5 s of track; shown only once you really move, then smoothed
+  let v=0;const W=RB.filter(q=>t-q[2]<=5500);
+  if(W.length>=3){const dt=(W[W.length-1][2]-W[0][2])/1000;let d=0;for(let i=1;i<W.length;i++)d+=hd(W[i-1],W[i]);const disp=hd(W[0],W[W.length-1]);if(dt>=2.5&&disp>=6)v=d/dt*3.6}
+  else if(c.speed!=null&&c.speed>1.5)v=0;
+  curV=curV*.45+v*.55;if(v===0&&curV<2)curV=0;
   const liftNow=liveA&&liveA.lift[liveA.lift.length-1];
   $('#sNow').textContent=Math.round(curV);
   $('#sMode').textContent=liftNow?'na lanovce nebo vleku':'km/h';
@@ -889,9 +981,9 @@ function init(F){
  setTimeout(()=>hint.style.opacity=0,9000);
 
  const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
- const v=new THREE.Vector3();let last=performance.now();
+ const v=new THREE.Vector3();let last=performance.now(),scaleW=0,scaleN=0;
  const lim=(x,a,b)=>Math.max(a,Math.min(b,x));
- const placeCarrier=c=>{const d=(c.sd<0?1-c.u:c.u)*c.total;let i=1;while(i<c.lens.length-1&&c.lens[i]<d)i++;const a=c.path[i-1],b=c.path[i],t=(d-c.lens[i-1])/((c.lens[i]-c.lens[i-1])||1);c.m.position.set(a.x+(b.x-a.x)*t+c.ox,a.y+(b.y-a.y)*t-c.hang,a.z+(b.z-a.z)*t+c.oz);c.m.rotation.y=Math.atan2(b.x-a.x,b.z-a.z)};
+ const placeCarrier=c=>{const d=(c.sd<0?1-c.u:c.u)*c.total;let i=1;while(i<c.lens.length-1&&c.lens[i]<d)i++;const a=c.path[i-1],b=c.path[i],t=(d-c.lens[i-1])/((c.lens[i]-c.lens[i-1])||1);c.m.position.set(a.x+(b.x-a.x)*t+c.ox,a.y+(b.y-a.y)*t-c.hang,a.z+(b.z-a.z)*t+c.oz);c.m.rotation.y=Math.atan2(b.x-a.x,b.z-a.z)+(c.sd<0?Math.PI:0)};
  carriers.forEach(placeCarrier);
  function loop(now){
   const dt=Math.min(.05,(now-last)/1000);last=now;
@@ -902,11 +994,15 @@ function init(F){
   const w=wrap.clientWidth/SZ.l,h=wrap.clientHeight/SZ.l;
   const place=(el,p)=>{v.copy(p).project(camera);if(v.z>1||Math.abs(v.x)>1.1||Math.abs(v.y)>1.1){el.style.visibility='hidden';return}el.style.visibility='';el.style.transform=`translate(${(v.x+1)/2*w}px,${(1-v.y)/2*h}px) translate(-50%,calc(-100% - 6px))`};
   lbls.forEach(l=>{if(!xOn.names||l.road&&!xOn.roads){l.el.style.visibility='hidden';return}place(l.el,l.v)});
+  {const d=camera.position.distanceTo(controls.target),mpp=2*d*Math.tan(camera.fov*Math.PI/360)*U/wrap.clientHeight*SZ.u;
+   const tgt=mpp*110;let nice=10;for(const s of [10,20,50,100,200,500,1000,2000,5000])if(s<=tgt)nice=s;
+   const px=nice/mpp;if(Math.abs(px-(scaleW||0))>.5||scaleN!==nice){scaleW=px;scaleN=nice;$('#scB').style.width=px+'px';$('#scT').textContent=nice>=1000?(nice/1000)+' km':nice+' m'}}
   for(const s of numSprites)s.visible=xOn.num&&camera.position.distanceTo(s.position)<600;
   for(const b of wbs){if(!xOn.wx){b.el.style.visibility='hidden';continue}v.copy(b.v).project(camera);if(v.z>1||Math.abs(v.x)>1.05||Math.abs(v.y)>1.05){b.el.style.visibility='hidden';continue}b.el.style.visibility='';b.el.style.transform=`translate(${(v.x+1)/2*w}px,${(1-v.y)/2*h}px) translate(-50%,-100%)`}
-  for(const b of badges){const g=b.grp.startsWith('park')?'park':'bus';if(!xOn[g]||(!b.always&&camera.position.distanceTo(b.v)>520)){b.el.style.visibility='hidden';continue}v.copy(b.v).project(camera);if(v.z>1||Math.abs(v.x)>1.05||Math.abs(v.y)>1.05){b.el.style.visibility='hidden';continue}b.el.style.visibility='';b.el.style.transform=`translate(${(v.x+1)/2*w}px,${(1-v.y)/2*h}px) translate(-50%,-50%)`}
+  for(const b of badges){const g=b.key;if(!xOn[g]||(!b.always&&camera.position.distanceTo(b.v)>520)){b.el.style.visibility='hidden';continue}v.copy(b.v).project(camera);if(v.z>1||Math.abs(v.x)>1.05||Math.abs(v.y)>1.05){b.el.style.visibility='hidden';continue}b.el.style.visibility='';b.el.style.transform=`translate(${(v.x+1)/2*w}px,${(1-v.y)/2*h}px) translate(-50%,-50%)`}
   if(cur)place(sel,cur.center);
   if(maxLbl.style.display!=='none')place(maxLbl,maxPos);
+  if(meG.visible)meG.position.lerp(meT,1-Math.exp(-dt*5));
   if(meG.visible){const d=camera.position.distanceTo(meG.position);meIcon.scale.setScalar(Math.min(1.4,Math.max(1,Math.sqrt(d/300))));
    v.copy(meG.position).project(camera);if(v.z>1||Math.abs(v.x)>1.05||Math.abs(v.y)>1.05)meEl.style.display='none';else{meEl.style.display='';meEl.style.transform=`translate(${(v.x+1)/2*w}px,${(1-v.y)/2*h}px) translate(-50%,-50%)`}}
   else meEl.style.display='none';
