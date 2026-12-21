@@ -1,10 +1,13 @@
 name: Tauplitz stav sjezdovek
-# Every 15 minutes during the ski day (GitHub may skip or delay scheduled runs): read which lifts and pistes are
-# open on the resort's own page and publish them as one small JSON on the "data-tauplitz" branch.
-# tauplitz/ reads it via raw.githubusercontent.com.
+# GitHub runs short scheduled jobs only a few times a day, so one run stays alive through the ski day:
+# every 15 minutes it reads which lifts and pistes are open on the resort's own page and publishes
+# tauplitz-status.json on the "data-tauplitz" branch (read by tauplitz/ via raw.githubusercontent.com).
+# A newer run replaces a running one. Public repo, so runner minutes are free.
 on:
   schedule:
-    - cron: '4,19,34,49 6-16 * 1-4,11,12 *'
+    - cron: '2 6 * 1-4,11,12 *'
+    - cron: '2 9 * 1-4,11,12 *'
+    - cron: '2 12 * 1-4,11,12 *'
   workflow_dispatch:
   push:
     branches: [main]
@@ -17,7 +20,7 @@ concurrency:
 jobs:
   fetch:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 350
     steps:
       - uses: actions/checkout@v5
         with:
@@ -25,18 +28,24 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
-      - name: Fetch status
-        run: |
-          mkdir out
-          python tauplitz/tools/tauplitz_status.py out/tauplitz-status.json
-      - name: Publish to data-tauplitz branch
+      - name: Fetch and publish every 15 minutes until the lifts close
         env:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          cd out
-          git init -q -b data-tauplitz
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add tauplitz-status.json
-          git commit -q -m "Tauplitz stav $(date -u +%Y-%m-%dT%H:%MZ)"
-          git push -q -f "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" data-tauplitz
+          start=$(date +%s)
+          while :; do
+            rm -rf out && mkdir out
+            if python tauplitz/tools/tauplitz_status.py out/tauplitz-status.json; then
+              (cd out
+               git init -q -b data-tauplitz
+               git config user.name "github-actions[bot]"
+               git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+               git add tauplitz-status.json
+               git commit -q -m "Tauplitz stav $(date -u +%Y-%m-%dT%H:%MZ)"
+               git push -q -f "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" data-tauplitz) || echo "push failed"
+            fi
+            now=$(date +%s); hour=$(date -u +%H)
+            # stop after the lifts close (16:30 UTC = 17:30 in Austria) or before the job time limit
+            if [ "$hour" -ge 16 ] || [ $((now - start)) -gt 19800 ]; then break; fi
+            sleep 900
+          done
