@@ -47,7 +47,7 @@ button:focus-visible{outline:3px solid #ffb703;outline-offset:2px}
 .bdg.park{width:24px;height:24px;border-radius:5px;background:#1a5fb4;font-size:14px}
 .bdg.bus{min-width:30px;height:20px;padding:0 4px;border-radius:10px;background:#2f9e44;font-size:11px}
 .bdg.bus.ski{background:#e8590c}
-#speed{position:absolute;right:10px;top:60px;width:min(300px,calc(100% - 20px));background:var(--card);color:var(--ink);border-radius:14px;padding:12px 14px;box-shadow:0 6px 24px rgba(0,0,0,.28);display:none}
+#speed{position:absolute;right:10px;top:60px;width:min(300px,calc(100% - 20px));max-height:calc(100% - 140px);overflow:auto;background:var(--card);color:var(--ink);border-radius:14px;padding:12px 14px;box-shadow:0 6px 24px rgba(0,0,0,.28);display:none}
 #speed.on{display:block}
 #speed .big{display:flex;align-items:baseline;gap:8px}
 #speed .big b{font-size:52px;line-height:1;font-variant-numeric:tabular-nums}
@@ -60,7 +60,7 @@ button:focus-visible{outline:3px solid #ffb703;outline-offset:2px}
 #speed .acts button{min-height:38px;padding:0 10px;border-radius:19px;border:1px solid color-mix(in srgb,var(--ink) 25%,transparent);background:transparent;color:var(--ink);font-size:13px}
 #map{padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
 #chips{top:calc(10px + env(safe-area-inset-top))}#bar{bottom:calc(10px + env(safe-area-inset-bottom))}
-#info{position:absolute;left:10px;right:10px;bottom:64px;max-width:420px;background:var(--card);color:var(--ink);border-radius:12px;padding:14px 44px 14px 16px;box-shadow:0 6px 24px rgba(0,0,0,.28);display:none}
+#info{position:absolute;left:10px;right:10px;bottom:64px;max-width:420px;max-height:calc(100% - 130px);overflow:auto;background:var(--card);color:var(--ink);border-radius:12px;padding:10px 10px 14px 16px;box-shadow:0 6px 24px rgba(0,0,0,.28);display:none}
 #info.on{display:block}
 #iT{font-size:21px;font-weight:700;line-height:1.2;margin:0}
 #iM{display:flex;align-items:center;gap:8px;margin:6px 0 2px;font-weight:500;font-size:15px}
@@ -69,10 +69,10 @@ button:focus-visible{outline:3px solid #ffb703;outline-offset:2px}
 #iG{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-top:8px;font-size:14px;font-variant-numeric:tabular-nums}
 #iG:empty{display:none}
 #reset{width:48px;justify-content:center;padding:0}
-#wx{position:absolute;left:10px;right:10px;bottom:64px;max-width:460px;max-height:min(62vh,560px);overflow:auto;background:var(--card);color:var(--ink);border-radius:14px;padding:12px 12px 10px;box-shadow:0 6px 24px rgba(0,0,0,.28);display:none;z-index:6}
+#wx{position:absolute;left:10px;right:10px;bottom:64px;max-width:460px;max-height:min(calc(100% - 130px),560px);overflow:auto;background:var(--card);color:var(--ink);border-radius:14px;padding:12px 12px 10px;box-shadow:0 6px 24px rgba(0,0,0,.28);display:none;z-index:6}
 #wx.on{display:block}
-#wxT{margin:0 40px 6px 2px;font-weight:700;font-size:18px}
-#wxX{position:absolute;top:4px;right:4px;width:40px;height:40px;border:0;border-radius:20px;background:transparent;color:var(--ink);font-size:24px}
+#wxT{margin:6px 0 6px 2px;font-weight:700;font-size:18px}
+#wxX{position:sticky;top:0;float:right;margin:-4px -4px 0 8px;z-index:2;width:44px;height:44px;border:0;border-radius:20px;background:transparent;color:var(--ink);font-size:24px}
 .seg{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin-bottom:6px}
 .seg button{flex:none;min-height:36px;padding:0 11px;border-radius:18px;border:1px solid color-mix(in srgb,var(--ink) 18%,transparent);background:transparent;color:var(--ink);font-size:14px}
 .seg button[aria-pressed=true]{background:var(--sky);border-color:var(--sky);color:#fff}
@@ -97,7 +97,7 @@ button:focus-visible{outline:3px solid #ffb703;outline-offset:2px}
 .pickl .pn{flex:1;font-weight:600}
 .pickl small{color:var(--mut);font-size:13px}
 #copy{min-height:36px;padding:0 12px;border-radius:18px;border:1px solid color-mix(in srgb,var(--ink) 25%,transparent);background:transparent;color:var(--ink);font-size:14px}
-#close{position:absolute;top:6px;right:6px;width:40px;height:40px;border:0;border-radius:20px;background:transparent;color:var(--ink);font-size:24px;line-height:1}
+#close,#sX{position:sticky;top:0;float:right;margin:0 0 0 8px;z-index:2;width:44px;height:44px;border:0;border-radius:22px;background:var(--card);color:var(--ink);font-size:24px;line-height:1}
 </style>
 <section id="map" aria-label="3D mapa areálu Tauplitz">
   <div id="loading">Načítám terén…</div>
@@ -111,6 +111,7 @@ button:focus-visible{outline:3px solid #ffb703;outline-offset:2px}
     <button class="chip" data-g="chair" aria-pressed="true"><span class="dot" style="background:#c8102e;border-radius:3px"></span>Lanovky</button>
     <button class="chip" data-g="drag" aria-pressed="true"><span class="dot" style="background:#59616b;border-radius:2px;height:4px"></span>Vleky</button>
     <button class="chip" data-g="n" aria-pressed="false"><span class="dot" style="background:var(--n)"></span>Běžky</button>
+    <button class="chip" data-x="names" aria-pressed="true"><span class="dot" style="background:#fff;border:2px solid #0c1b2a;border-radius:3px"></span>Názvy</button>
     <button class="chip" data-x="num" aria-pressed="true"><span class="dot" style="background:#e0262b;border-radius:3px"></span>Čísla</button>
     <button class="chip" data-x="roads" aria-pressed="true"><span class="dot" style="background:#f2c230;border-radius:2px;height:5px"></span>Silnice</button>
     <button class="chip" data-x="park" aria-pressed="true"><span class="dot" style="background:#1a5fb4;border-radius:3px"></span>Parkoviště</button>
@@ -128,6 +129,7 @@ button:focus-visible{outline:3px solid #ffb703;outline-offset:2px}
     <button class="btn pri" id="reset" aria-label="Výchozí pohled"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5M5.5 9.5V20h13V9.5" fill="none" stroke="#fff" stroke-width="2.2" stroke-linejoin="round"/></svg></button>
   </div>
   <div id="speed" aria-live="polite">
+    <button id="sX" aria-label="Zavřít rychloměr (GPS běží dál)">×</button>
     <div class="big"><b id="sNow">0</b><span id="sMode">km/h</span></div>
     <div class="sts"><div><b id="sMax">–</b><span>max km/h</span></div><div><b id="sKm">0</b><span>km na lyžích</span></div><div><b id="sDown">0</b><span>m sjeto</span></div></div>
     <div class="nt" id="sLift"></div><div class="nt" id="sNote"></div>
@@ -160,7 +162,7 @@ const DIFF={b:'lehká (modrá)',r:'středně těžká (červená)',k:'těžká (
 const COL={b:0x1d6fe0,r:0xe0262b,k:0x15181c,f:0xf29d00,n:0x1f9d55};
 const CSSC={b:'var(--b)',r:'var(--r)',k:'var(--k)',f:'var(--f)',n:'var(--n)'};
 const LIFT={gondola:['Kabinová lanovka','chair',12],chair_lift:['Sedačková lanovka','chair',8],'t-bar':['Kotvový vlek','drag',3.5],platter:['Talířový vlek','drag',3],rope_tow:['Lanový vlek','drag',2],magic_carpet:['Pás pro děti','drag',.8],drag_lift:['Vlek','drag',3]};
-const APP_VER='22 · 21. 12. 2026 08:50';
+const APP_VER='24 · 21. 12. 2026 08:57';
 const EX=1.3,BASE=700,U=10; // 1 unit = 10 m
 const fmt=n=>Math.round(n).toLocaleString('cs-CZ');
 let D,N,HG,WU,HU,MX,MZ;
@@ -439,7 +441,7 @@ function init(F){
   if(dotCss){const d=document.createElement('span');d.className='dot';d.style.background=dotCss;m.append(d)}
   m.append(document.createTextNode(meta||''));
   $('#iD').textContent=desc||'';
-  document.getElementById('wx').classList.remove('on');
+  document.getElementById('wx').classList.remove('on');document.getElementById('speed').classList.remove('on');
   info.classList.add('on');
  }
  const itemName=it=>it.kind==='bus'?it.n:it.kind==='lift'?it.n:it.kind==='nordic'?(it.n||'Běžecká trať'):(it.n||(it.no?'Sjezdovka '+it.no:'Sjezdovka'));
@@ -522,7 +524,7 @@ function init(F){
   }
   dim(cur);
  }
- const xOn={roads:true,park:true,bus:true,wx:true,num:true};
+ const xOn={roads:true,park:true,bus:true,wx:true,num:true,names:true};
  document.querySelectorAll('.chip[data-x]').forEach(b=>b.addEventListener('click',()=>{const on=b.getAttribute('aria-pressed')!=='true';b.setAttribute('aria-pressed',on);xOn[b.dataset.x]=on;roadG.visible=xOn.roads;busG.visible=xOn.bus}));
  document.querySelectorAll('.chip[data-g]').forEach(b=>b.addEventListener('click',()=>{
   const on=b.getAttribute('aria-pressed')!=='true';b.setAttribute('aria-pressed',on);chipOn[b.dataset.g]=on;applyVis();
@@ -699,7 +701,7 @@ function init(F){
   const gu=WX.geoUntil?new Date(WX.geoUntil):null;
   N.textContent=`Model C-LAEF 1 km od GeoSphere Austria${gu?`, do ${DAYN[gu.getDay()]} ${String(gu.getHours()).padStart(2,'0')}:00`:''}, potom Open-Meteo (světlejší řádky). Teplota je přepočtená na výšku místa. Srážky: sníh v cm, déšť v mm. Vítr = nárazy. Načteno ${at}${wxBusy?', obnovuji…':''}.`;
  }
- function openWx(i){if(i!=null)wxPt=i;info.classList.remove('on');wxEl.classList.add('on');wxDraw();wxLoad(false)}
+ function openWx(i){if(i!=null)wxPt=i;info.classList.remove('on');document.getElementById('speed').classList.remove('on');wxEl.classList.add('on');wxDraw();wxLoad(false)}
  $('#wxB').addEventListener('click',()=>{if(wxEl.classList.contains('on'))wxEl.classList.remove('on');else openWx()});
  $('#wxX').addEventListener('click',()=>wxEl.classList.remove('on'));
  wxLoad(false);setInterval(()=>wxLoad(false),30*60e3);
@@ -824,7 +826,7 @@ function init(F){
  document.addEventListener('visibilitychange',()=>{if(watch!=null&&document.visibilityState==='visible')lockScreen()});
  function startGps(){
   if(!('geolocation' in navigator)){show('GPS',null,'','Tento prohlížeč polohu nepodporuje.');return}
-  panel.classList.add('on');gpsB.classList.add('pri');gpsB.textContent='Sledovat';
+  info.classList.remove('on');wxEl.classList.remove('on');panel.classList.add('on');gpsB.classList.add('pri');gpsB.textContent='Sledovat';
   if(watch==null){watch=navigator.geolocation.watchPosition(onPos,onErr,{enableHighAccuracy:true,maximumAge:1000,timeout:20000});lockScreen();$('#sNote').textContent='Hledám signál GPS…'}
   follow=true;
   if(me&&me.inn){const tt=new THREE.Vector3(me.x,ground(me.x,me.z),me.z);const dir=camera.position.clone().sub(controls.target).normalize();go(tt,tt.clone().addScaledVector(dir,Math.min(camera.position.distanceTo(controls.target),260)))}
@@ -837,6 +839,7 @@ function init(F){
  }
  gpsB.addEventListener('click',startGps);
  $('#sStop').addEventListener('click',stopGps);
+ $('#sX').addEventListener('click',()=>panel.classList.remove('on'));
  $('#sExport').addEventListener('click',()=>{
   if(LL.length<2){$('#sNote').textContent='Zatím není co uložit.';return}
   const x=s=>String(s).replace(/[<&>"]/g,c=>({'<':'&lt;','&':'&amp;','>':'&gt;','"':'&quot;'}[c]));
@@ -867,7 +870,7 @@ function init(F){
   if(!still)for(const c of carriers){if(c.stop)continue;c.u=(c.u+dt*2.5/c.total)%1;placeCarrier(c)}
   const w=wrap.clientWidth,h=wrap.clientHeight;
   const place=(el,p)=>{v.copy(p).project(camera);if(v.z>1||Math.abs(v.x)>1.1||Math.abs(v.y)>1.1){el.style.visibility='hidden';return}el.style.visibility='';el.style.transform=`translate(${(v.x+1)/2*w}px,${(1-v.y)/2*h}px) translate(-50%,calc(-100% - 6px))`};
-  lbls.forEach(l=>{if(l.road&&!xOn.roads){l.el.style.visibility='hidden';return}place(l.el,l.v)});
+  lbls.forEach(l=>{if(!xOn.names||l.road&&!xOn.roads){l.el.style.visibility='hidden';return}place(l.el,l.v)});
   for(const s of numSprites)s.visible=xOn.num&&camera.position.distanceTo(s.position)<600;
   for(const b of wbs){if(!xOn.wx){b.el.style.visibility='hidden';continue}v.copy(b.v).project(camera);if(v.z>1||Math.abs(v.x)>1.05||Math.abs(v.y)>1.05){b.el.style.visibility='hidden';continue}b.el.style.visibility='';b.el.style.transform=`translate(${(v.x+1)/2*w}px,${(1-v.y)/2*h}px) translate(-50%,-100%)`}
   for(const b of badges){const g=b.grp.startsWith('park')?'park':'bus';if(!xOn[g]||(!b.always&&camera.position.distanceTo(b.v)>520)){b.el.style.visibility='hidden';continue}v.copy(b.v).project(camera);if(v.z>1||Math.abs(v.x)>1.05||Math.abs(v.y)>1.05){b.el.style.visibility='hidden';continue}b.el.style.visibility='';b.el.style.transform=`translate(${(v.x+1)/2*w}px,${(1-v.y)/2*h}px) translate(-50%,-50%)`}
