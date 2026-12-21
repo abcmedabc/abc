@@ -785,17 +785,22 @@ async function fetchGeo(p, bmP){
    Forecast from C-LAEF 1 km. e = real height, me = height of the nearest C-LAEF grid point (model orography);
    temperatures are moved by 0.65 °C per 100 m. */
 const SKI = [
+  // Nahoře = highest lift station, Dole = lowest valley station. Heights from EU-DEM, positions from OpenStreetMap.
   {name:"Tauplitz", pts:[
-    {lab:"Nahoře", where:"Lawinenstein", lat:47.5976, lon:13.9544, e:1965, me:1594},
-    {lab:"Dole", where:"Tauplitzalm", lat:47.5963, lon:13.9858, e:1620, me:1571}]},
+    {lab:"Nahoře", where:"Lawinenstein", lat:47.5976, lon:13.9544, e:1946, me:1594},
+    {lab:"Dole", where:"Tauplitz, údolní stanice", lat:47.5625, lon:14.0124, e:928, me:1020}]},
   {name:"Loser", pts:[
-    {lab:"Nahoře", where:"Hochanger", lat:47.6628, lon:13.7779, e:1838, me:1630},
-    {lab:"Dole", where:"Loserhütte", lat:47.6562, lon:13.7811, e:1500, me:1449}]},
+    {lab:"Nahoře", where:"Loserfenster", lat:47.6639, lon:13.7813, e:1758, me:1630},
+    {lab:"Dole", where:"Panoramabahn, údolní stanice", lat:47.6606, lon:13.7450, e:859, me:1014}]},
   {name:"Planneralm", pts:[
-    {lab:"Nahoře", where:"Plannereck", lat:47.4069, lon:14.2179, e:1996, me:1734},
-    {lab:"Dole", where:"Planneralm", lat:47.4052, lon:14.1995, e:1600, me:1759}]},
-  {name:"Riesneralm", pts:[{lab:"Středisko", where:"Donnersbachwald", lat:47.3766, lon:14.1053}]},
-  {name:"Kaiserau", pts:[{lab:"Středisko", where:"Kaiserau", lat:47.5275, lon:14.4824, e:1100, me:1204}]}
+    {lab:"Nahoře", where:"Gläserboden", lat:47.3914, lon:14.2030, e:1939, me:1828},
+    {lab:"Dole", where:"Planneralm", lat:47.4040, lon:14.1998, e:1601, me:1759}]},
+  {name:"Riesneralm", pts:[
+    {lab:"Nahoře", where:"Panorama-6er", lat:47.3686, lon:14.0914, e:1805, me:1698},
+    {lab:"Dole", where:"Riesnerbahn, údolní stanice", lat:47.3756, lon:14.1192, e:983, me:1127}]},
+  {name:"Kaiserau", pts:[
+    {lab:"Nahoře", where:"Brunntallift", lat:47.5250, lon:14.4960, e:1376, me:1319},
+    {lab:"Dole", where:"Kaiserau", lat:47.5292, lon:14.4853, e:1136, me:1204}]}
 ];
 const lapse = x => x && has(x.e) && has(x.me) ? (x.me - x.e) * .0065 : 0;
 const ski = {m:{}, ens:null, ensT:0, busy:false, r:Math.min(SKI.length - 1, Math.max(0, store.get("pocasi.skiR", 0))), day:null, sel:null};
@@ -942,6 +947,7 @@ $("skipanel").addEventListener("click", e => {
   else if(c){ const p = +c.dataset.p, h = +c.dataset.h; ski.sel = ski.sel && ski.sel.p === p && ski.sel.h === h ? null : {p, h}; skiRender(); }
   else if(g) skiGo(+g.dataset.go, true);
 });
+setInterval(() => { const p = state.place || DEFAULT_PLACE; if(!document.hidden && inGeoNc(p)) nowcastGeo(p); }, 10 * 60e3);
 if(store.get("pocasi.ski", false)){ $("skipanel").hidden = false; $("skibtn").setAttribute("aria-expanded", "true"); skiLoad(); }
 
 const ENS_MODELS = "icon_seamless,ecmwf_ifs025";
@@ -979,6 +985,7 @@ $("litebtn").textContent = LITE ? "Úsporný režim: bez radaru a srovnání mod
 $("litebtn").addEventListener("click", () => { store.set("pocasi.lite", !LITE); location.replace(location.pathname); });
 async function load(){
   const p = state.place || DEFAULT_PLACE;
+  if(inGeoNc(p)) nowcastGeo(p);
   const token = ++state.token;
   state.data = {}; state.loading = true; render();
   const jobs = {};
@@ -2061,8 +2068,23 @@ function radarCenter(){
 const DIR8 = ["sever","severovýchod","východ","jihovýchod","jih","jihozápad","západ","severozápad"];
 /* Rain in the next 90 minutes at the chosen place: the latest RainViewer frame moved with the radar motion,
    read in a 4 km box around the point where the rain comes from. */
+// Austria and surroundings: GeoSphere's nowcast (radar + stations, 15 min, 1 km, 3 h ahead) at the place itself.
+const GEO_NC = [45.51, 8.11, 49.47, 17.73];
+const inGeoNc = p => p.lat > GEO_NC[0] && p.lat < GEO_NC[2] && p.lon > GEO_NC[1] && p.lon < GEO_NC[3];
+async function nowcastGeo(p){
+  try{
+    const j = await getJSON("https://dataset.api.hub.geosphere.at/v1/timeseries/forecast/nowcast-v1-15min-1km?parameters=rr&lat_lon=" +
+      p.lat.toFixed(4) + "," + p.lon.toFixed(4) + "&output_format=geojson");
+    const cur = state.place || DEFAULT_PLACE; if(cur.lat !== p.lat || cur.lon !== p.lon) return;
+    const rr = j.features[0].properties.parameters.rr.data, now = Date.now(), steps = [];
+    (j.timestamps || []).forEach((t, i) => { const m = Math.round((Date.parse(t) - now) / 60e3); if(m >= -14 && has(rr[i])) steps.push({m:Math.max(0, m), wet:rr[i] >= .05}); });
+    radar.nc = {place:p, steps, t:now, src:"GeoSphere"};
+    renderNow();
+  }catch(e){}
+}
 async function nowcastPoint(seq){
   const p = state.place || DEFAULT_PLACE;
+  if(inGeoNc(p)) return nowcastGeo(p);
   if(!radar.rvLatest || !radar.ok) return;
   const z = 7, W = 256 * 2 ** z, R0 = Math.PI * R_EARTH, sc = W / (2 * R0);
   const gx = (mx(p.lon) + R0) * sc, gy = (R0 - my(p.lat)) * sc, tx = Math.floor(gx / 256), ty = Math.floor(gy / 256);
@@ -2093,10 +2115,10 @@ function nowcastText(){
   const nc = radar.nc, p = state.place || DEFAULT_PLACE;
   if(!nc || nc.place.lat !== p.lat || nc.place.lon !== p.lon || Date.now() - nc.t > 20 * 60e3) return "";
   const st = []; for(const x of nc.steps){ if(x.wet === null) break; st.push(x); }
-  if(st.length < 4) return "";
+  if(st.length < (nc.src ? 3 : 4)) return "";
   const d = state.data[state.model], t0 = d && d.rows && d.rows[0] ? d.rows[0].t : null;
   const kind = !has(t0) || t0 > 2 ? 0 : t0 <= 0 ? 1 : 2;
-  const mins = m => m <= 5 ? "pár minut" : m + " min";
+  const mins = m => m <= 5 ? "pár minut" : m < 60 ? m + " min" : Math.floor(m / 60) + " h" + (m % 60 >= 5 ? " " + Math.round(m % 60 / 5) * 5 + " min" : "");
   if(st[0].wet){
     const dry = st.findIndex((x, i) => i > 0 && !x.wet && (!st[i + 1] || !st[i + 1].wet));
     const now = ["Prší", "Sněží", "Prší nebo sněží"][kind];
@@ -2115,7 +2137,7 @@ function radarNote(){
     mv += " Odhad: " + [radar.flow.v0 ? "pohyb z radaru (" + radar.flow.src + ")" : "", radar.flow.wind ? "vítr " + radar.flow.level : ""].filter(Boolean).join(", pak ") + ".";
   }
   $("rnote").textContent = !radar.ok ? "Místo je mimo dosah radarů ČHMÚ a DWD." :
-    "Zpět 90 min" + (h ? ", dopředu " + h + " h." : ".") + " Česko: ČHMÚ. Německo: DWD. Okolí: RainViewer." + mv +
+    "Zpět 90 min" + (h ? ", dopředu " + h + " h." : ".") + " Česko: ČHMÚ. Německo: DWD. Okolí: RainViewer. Věta „Radar: …“ v Rakousku je z nowcastu GeoSphere." + mv +
     " Červená: vybrané místo. Modrá: vy.";
 }
 function getMe(then, quiet){
