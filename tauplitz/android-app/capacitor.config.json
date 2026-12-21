@@ -1,0 +1,16 @@
+{
+  "appId": "io.github.abcmedabc.tauplitz",
+  "appName": "Tauplitz 3D",
+  "webDir": "www",
+  "server": {
+    "url": "https://abcmedabc.github.io/abc/tauplitz/",
+    "cleartext": false,
+    "allowNavigation": [
+      "abcmedabc.github.io"
+    ]
+  },
+  "android": {
+    "backgroundColor": "#cfe2f4",
+    "useLegacyBridge": true
+  }
+}
