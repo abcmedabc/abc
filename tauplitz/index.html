@@ -68,6 +68,13 @@ button:focus-visible{outline:3px solid #ffb703;outline-offset:2px}
 #iD a{color:inherit}
 #iG{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-top:8px;font-size:14px;font-variant-numeric:tabular-nums}
 #iG:empty{display:none}
+#labels{zoom:var(--ls,1)}
+#chips,#bar,#info,#wx,#speed,#hint{zoom:var(--us,1)}
+.sets{display:flex;flex-direction:column;gap:8px;margin:4px 0 12px;color:var(--ink)}
+.sets label{display:flex;flex-direction:column;gap:2px;font-size:15px}
+.sets b{color:var(--mut);font-weight:500}
+.sets input{width:100%;min-height:36px;accent-color:#0d4f8b}
+.rs{align-self:flex-start;min-height:38px;padding:0 12px;border-radius:19px;border:1px solid color-mix(in srgb,var(--ink) 25%,transparent);background:transparent;color:var(--ink);font-size:14px}
 #reset{width:48px;justify-content:center;padding:0}
 #wx{position:absolute;left:10px;right:10px;bottom:64px;max-width:460px;max-height:min(calc(100% - 130px),560px);overflow:auto;background:var(--card);color:var(--ink);border-radius:14px;padding:12px 12px 10px;box-shadow:0 6px 24px rgba(0,0,0,.28);display:none;z-index:6}
 #wx.on{display:block}
@@ -162,7 +169,9 @@ const DIFF={b:'lehká (modrá)',r:'středně těžká (červená)',k:'těžká (
 const COL={b:0x1d6fe0,r:0xe0262b,k:0x15181c,f:0xf29d00,n:0x1f9d55};
 const CSSC={b:'var(--b)',r:'var(--r)',k:'var(--k)',f:'var(--f)',n:'var(--n)'};
 const LIFT={gondola:['Kabinová lanovka','chair',12],chair_lift:['Sedačková lanovka','chair',8],'t-bar':['Kotvový vlek','drag',3.5],platter:['Talířový vlek','drag',3],rope_tow:['Lanový vlek','drag',2],magic_carpet:['Pás pro děti','drag',.8],drag_lift:['Vlek','drag',3]};
-const APP_VER='24 · 21. 12. 2026 08:57';
+const APP_VER='25 · 21. 12. 2026 08:59';
+const SZ={l:1,u:1};try{const s=JSON.parse(localStorage.getItem('tauplitz-velikost')||'{}');if(s.l>=.6&&s.l<=2.2)SZ.l=s.l;if(s.u>=.7&&s.u<=1.6)SZ.u=s.u}catch{}
+const applySize=()=>{document.documentElement.style.setProperty('--ls',SZ.l);document.documentElement.style.setProperty('--us',SZ.u)};applySize();
 const EX=1.3,BASE=700,U=10; // 1 unit = 10 m
 const fmt=n=>Math.round(n).toLocaleString('cs-CZ');
 let D,N,HG,WU,HU,MX,MZ;
@@ -287,7 +296,7 @@ function init(F){
    g.fillStyle='#fff';g.font='bold 34px Inter,system-ui,sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(txt,w/2,s/2+2);
    const t=new THREE.CanvasTexture(c);t.anisotropy=4;numTex[k]={t,a:w/s}}
   const m=new THREE.Sprite(new THREE.SpriteMaterial({map:numTex[k].t,sizeAttenuation:false,depthWrite:false}));
-  m.scale.set(.026*numTex[k].a,.026,1);m.renderOrder=5;return m;
+  m.userData.a=numTex[k].a;m.scale.set(.026*SZ.l*m.userData.a,.026*SZ.l,1);m.renderOrder=5;return m;
  }
  const numPlaced=[],numSprites=[];
  const NUMC={b:'#1d6fe0',r:'#e0262b',k:'#15181c',f:'#e08a00'};
@@ -490,6 +499,16 @@ function init(F){
   cur=null;sel.style.display='none';pin.visible=false;dim(null);setGps(null);
   show('Tauplitz 3D',null,'Verze '+APP_VER,'');
   const d=$('#iD');d.textContent='';
+  const set=document.createElement('div');set.className='sets';
+  for(const [k,lab,mn,mx] of [['l','Velikost popisků a čísel',.6,2.2],['u','Velikost ovládání',.7,1.6]]){
+   const row=document.createElement('label');const t=document.createElement('span');const val=document.createElement('b');
+   const inp=document.createElement('input');inp.type='range';inp.min=mn;inp.max=mx;inp.step=.05;inp.value=SZ[k];
+   const upd=()=>{val.textContent=Math.round(SZ[k]*100)+' %'};upd();t.textContent=lab+' ';t.append(val);
+   inp.addEventListener('input',()=>{SZ[k]=+inp.value;upd();applySize();numSprites.forEach(s=>s.scale.set(.026*SZ.l*s.userData.a,.026*SZ.l,1));try{localStorage.setItem('tauplitz-velikost',JSON.stringify(SZ))}catch{}});
+   row.append(t,inp);set.append(row);
+  }
+  const rs=document.createElement('button');rs.textContent='Původní velikost';rs.className='rs';rs.addEventListener('click',()=>{SZ.l=1;SZ.u=1;applySize();numSprites.forEach(s=>s.scale.set(.026*s.userData.a,.026,1));try{localStorage.removeItem('tauplitz-velikost')}catch{}set.querySelectorAll('input').forEach(i=>i.value=1);set.querySelectorAll('b').forEach(b=>b.textContent='100 %')});
+  set.append(rs);d.append(set);
   [['Lesy podle leteckých snímků basemap.at, CC BY 4.0','https://basemap.at'],['Sjezdovky, lanovky, běžky a názvy: © přispěvatelé OpenStreetMap, ODbL','https://www.openstreetmap.org/copyright'],['Výškový model: Mapzen Terrain Tiles (AWS Open Data)','https://registry.opendata.aws/terrain-tiles/'],['Stav otevřených tratí: dietauplitz.com','https://www.dietauplitz.com/de/ski/geoeffnete-pisten-und-lifte.php'],['Počasí: GeoSphere Austria, model C-LAEF 1 km, CC BY 4.0','https://data.hub.geosphere.at/'],['Počasí po 2,5 dnech: Open-Meteo','https://open-meteo.com/']].forEach(([t,u])=>{const a=document.createElement('a');a.href=u;a.textContent=t;a.target='_blank';a.rel='noopener';d.append(a,document.createElement('br'))});
   d.append('Terén ve skutečném tvaru, převýšení zvýrazněné 1,3×. Délky a výšky jsou spočítané z těchto dat a jsou přibližné. Rozmístění lesů je odvozené z leteckých snímků.');
  });
@@ -868,7 +887,7 @@ function init(F){
   controls.target.x=lim(controls.target.x,0,WU);controls.target.z=lim(controls.target.z,0,HU);controls.target.y=lim(controls.target.y,0,250);
   controls.update();
   if(!still)for(const c of carriers){if(c.stop)continue;c.u=(c.u+dt*2.5/c.total)%1;placeCarrier(c)}
-  const w=wrap.clientWidth,h=wrap.clientHeight;
+  const w=wrap.clientWidth/SZ.l,h=wrap.clientHeight/SZ.l;
   const place=(el,p)=>{v.copy(p).project(camera);if(v.z>1||Math.abs(v.x)>1.1||Math.abs(v.y)>1.1){el.style.visibility='hidden';return}el.style.visibility='';el.style.transform=`translate(${(v.x+1)/2*w}px,${(1-v.y)/2*h}px) translate(-50%,calc(-100% - 6px))`};
   lbls.forEach(l=>{if(!xOn.names||l.road&&!xOn.roads){l.el.style.visibility='hidden';return}place(l.el,l.v)});
   for(const s of numSprites)s.visible=xOn.num&&camera.position.distanceTo(s.position)<600;
