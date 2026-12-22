@@ -36,7 +36,7 @@ button:focus-visible{outline:3px solid #ffb703;outline-offset:2px}
 .btn{min-height:44px;border-radius:22px;font-weight:600}
 .btn.pri{background:var(--sky);color:#fff}
 #about{width:44px;justify-content:center;padding:0;font-weight:700}
-#hint{position:absolute;left:10px;top:60px;font-size:13px;color:#0c1b2a;background:rgba(255,255,255,.86);padding:4px 10px;border-radius:12px;transition:opacity .5s;max-width:calc(100% - 20px)}
+#hint{position:absolute;left:10px;top:60px;pointer-events:none;font-size:13px;color:#0c1b2a;background:rgba(255,255,255,.86);padding:4px 10px;border-radius:12px;transition:opacity .5s;max-width:calc(100% - 76px)}
 #labels{position:absolute;inset:0;pointer-events:none}
 .lbl{position:absolute;left:0;top:0;white-space:nowrap;font-size:13px;font-weight:600;color:#0c1b2a;background:rgba(255,255,255,.88);padding:2px 8px;border-radius:5px;line-height:1.3;will-change:transform}
 .lbl small{font-weight:400;color:#4b5e71;margin-left:4px;font-size:13px}
@@ -49,6 +49,8 @@ button:focus-visible{outline:3px solid #ffb703;outline-offset:2px}
 .bdg.bus.ski{background:#e8590c}
 .bdg.food{width:26px;height:26px;border-radius:50%;background:#b35c00}
 .bdg.wc{min-width:30px;height:22px;padding:0 4px;border-radius:5px;background:#5f3dc4;font-size:11px}
+#compass{position:absolute;right:10px;top:calc(60px + var(--sat));width:46px;height:46px;border-radius:50%;border:0;padding:3px;background:rgba(255,255,255,.94);box-shadow:0 1px 4px rgba(0,0,0,.25);zoom:var(--us,1)}
+#compass svg{display:block}
 #scale{position:absolute;left:12px;bottom:calc(64px + var(--sab));zoom:var(--us,1);font-size:12px;font-weight:600;color:#0c1b2a;pointer-events:none}
 #scale i{display:block;height:6px;border:2px solid #0c1b2a;border-top:0;background:rgba(255,255,255,.6);margin-top:2px}
 #speed{position:absolute;right:10px;top:60px;width:min(300px,calc(100% - 20px));max-height:calc(100% - 140px);overflow:auto;background:var(--card);color:var(--ink);border-radius:14px;padding:12px 14px;box-shadow:0 6px 24px rgba(0,0,0,.28);display:none}
@@ -115,6 +117,7 @@ button:focus-visible{outline:3px solid #ffb703;outline-offset:2px}
   <div id="loading">Načítám terén…</div>
   <div id="labels"></div>
   <div id="chips">
+    <button class="chip" id="regB" aria-label="Přepnout oblast"><span class="dot" style="background:#0d4f8b"></span><span id="regT">Tauplitz</span> ⇄</button>
     <button class="chip" id="openB" data-m="0" aria-label="Jak ukazovat zavřené tratě, klepnutím přepneš"><span class="dot" style="background:repeating-linear-gradient(90deg,#e0262b 0 3px,transparent 3px 5px);border-radius:2px;height:5px"></span><span id="openT">Zavřené: tečkovaně</span></button>
     <button class="chip" data-g="b" aria-pressed="true"><span class="dot" style="background:var(--b)"></span>Lehké</button>
     <button class="chip" data-g="r" aria-pressed="true"><span class="dot" style="background:var(--r)"></span>Střední</button>
@@ -132,6 +135,7 @@ button:focus-visible{outline:3px solid #ffb703;outline-offset:2px}
     <button class="chip" data-x="wc" aria-pressed="true"><span class="dot" style="background:#5f3dc4;border-radius:3px"></span>WC</button>
     <button class="chip" data-x="wx" aria-pressed="true"><span class="dot" style="background:#f6b400"></span>Počasí</button>
   </div>
+  <button id="compass" aria-label="Natočit mapu k severu"><svg viewBox="0 0 40 40" width="40" height="40"><g id="needle"><path d="M20 4l6 16h-12z" fill="#e0262b"/><path d="M20 36l-6-16h12z" fill="#9aa3ad"/><text x="20" y="15" text-anchor="middle" font-size="7" font-weight="700" fill="#fff">S</text></g></svg></button>
   <div id="scale" aria-hidden="true"><span id="scT"></span><i id="scB"></i></div>
   <div id="hint">Táhni pro otočení, dvěma prsty přibliž. GPS zapne rychloměr.</div>
   <div id="bar">
@@ -177,7 +181,11 @@ const DIFF={b:'lehká (modrá)',r:'středně těžká (červená)',k:'těžká (
 const COL={b:0x1d6fe0,r:0xe0262b,k:0x15181c,f:0xf29d00,n:0x1f9d55};
 const CSSC={b:'var(--b)',r:'var(--r)',k:'var(--k)',f:'var(--f)',n:'var(--n)'};
 const LIFT={gondola:['Kabinová lanovka','chair',12],chair_lift:['Sedačková lanovka','chair',8],'t-bar':['Kotvový vlek','drag',3.5],platter:['Talířový vlek','drag',3],rope_tow:['Lanový vlek','drag',2],magic_carpet:['Pás pro děti','drag',.8],drag_lift:['Vlek','drag',3]};
-const APP_VER='29 · 21. 12. 2026 13:48';
+const APP_VER='31 · 22. 12. 2026 08:21';
+const REGS={tauplitz:{dir:'',n:'Tauplitz',st:'tauplitz-status.json'},loser:{dir:'loser/',n:'Loser',st:'loser-status.json'}};
+let REG='tauplitz';try{const s=localStorage.getItem('tauplitz-oblast');if(REGS[s])REG=s}catch{}
+if(REGS[location.hash.slice(1)])REG=location.hash.slice(1);
+const RG=REGS[REG];
 const SZ={l:1,u:1};try{const s=JSON.parse(localStorage.getItem('tauplitz-velikost')||'{}');if(s.l>=.6&&s.l<=2.2)SZ.l=s.l;if(s.u>=.7&&s.u<=1.6)SZ.u=s.u}catch{}
 const applySize=()=>{document.documentElement.style.setProperty('--ls',SZ.l);document.documentElement.style.setProperty('--us',SZ.u)};applySize();
 const EX=1.3,BASE=700,U=10; // 1 unit = 10 m
@@ -202,8 +210,8 @@ async function getJSON(u,label){
 
 async function start(){
  if(!window.THREE||!THREE.OrbitControls){loading.textContent='3D knihovnu se nepodařilo načíst. Zkus stránku obnovit.';return}
- D=await getJSON('dem.json','Načítám výškový model…');
- const F=await getJSON('features.json','Načítám sjezdovky a lanovky…');
+ D=await getJSON(RG.dir+'dem.json','Načítám výškový model…');
+ const F=await getJSON(RG.dir+'features.json','Načítám sjezdovky a lanovky…');
  N=D.n;WU=D.w/U;HU=D.h/U;MX=D.w/(D.lon1-D.lon0);MZ=D.h/(D.lat1-D.lat0);
  const raw=Uint8Array.from(atob(D.d),c=>c.charCodeAt(0));
  const dv=new DataView(raw.buffer);HG=new Float32Array(N*N);
@@ -507,7 +515,8 @@ function init(F){
 
  // camera
  const home={t:new THREE.Vector3(470,95,360),dir:new THREE.Vector3(-.1,.62,.78).normalize()};
- const homeDist=()=>{const a=camera.aspect;return Math.min(2400,620*(a<1?Math.min(1.9,.95/a):1))};
+ if(REG!=='tauplitz'){let a=[1e9,1e9],b=[-1e9,-1e9];items.filter(i=>i.kind==='lift').forEach(i=>i.line.forEach(q=>{a=[Math.min(a[0],q[0]),Math.min(a[1],q[1])];b=[Math.max(b[0],q[0]),Math.max(b[1],q[1])]}));const cx=(a[0]+b[0])/2,cz=(a[1]+b[1])/2;home.t.set(cx,ground(cx,cz),cz);home.span=Math.max(b[0]-a[0],b[1]-a[1])}
+ const homeDist=()=>{const a=camera.aspect;return Math.min(2400,(home.span?Math.max(300,home.span*1.5):620)*(a<1?Math.min(1.9,.95/a):1))};
  let tween=null;const ease=t=>t<.5?2*t*t:1-(-2*t+2)**2/2;
  const go=(tt,tc,ms=750)=>{tween={t0:performance.now(),ms,ft:controls.target.clone(),fc:camera.position.clone(),tt,tc}};
  const focusOn=(c,dmax)=>{const d=Math.min(camera.position.distanceTo(controls.target),dmax);const dir=camera.position.clone().sub(controls.target).normalize();go(c.clone(),c.clone().addScaledVector(dir,d))};
@@ -515,6 +524,12 @@ function init(F){
  const ro=new ResizeObserver(resize);ro.observe(wrap);resize();
  controls.target.copy(home.t);camera.position.copy(home.t).addScaledVector(home.dir,homeDist());controls.update();
  $('#reset').addEventListener('click',()=>{closeInfo();go(home.t.clone(),home.t.clone().addScaledVector(home.dir,homeDist()))});
+ // switch area (Tauplitz / Loser): reload with the other data
+ $('#regT').textContent=RG.n;
+ $('#regB').addEventListener('click',()=>{const keys=Object.keys(REGS),nx=keys[(keys.indexOf(REG)+1)%keys.length];try{localStorage.setItem('tauplitz-oblast',nx)}catch{}location.hash=nx;location.reload()});
+ // compass: needle shows north, tap turns the map north-up
+ const needle=document.getElementById('needle');
+ $('#compass').addEventListener('click',()=>{const t=controls.target.clone(),off=camera.position.clone().sub(t),d=off.length(),pol=Math.acos(Math.max(-1,Math.min(1,off.y/d)));go(t,t.clone().add(new THREE.Vector3(0,d*Math.cos(pol),d*Math.sin(pol))),600)});
 
  // info card
  const info=$('#info');let cur=null,gpsText='';
@@ -620,7 +635,7 @@ function init(F){
  // filters + open/closed status
  const chipOn={b:true,r:true,k:true,f:true,chair:true,drag:true,n:false};
  let closedMode=0,statusOk=false,statusAt=null,statusMsg='';
- const STATUS_URL='https://raw.githubusercontent.com/abcmedabc/abc/data-tauplitz/tauplitz-status.json';
+ const STATUS_URL='https://raw.githubusercontent.com/abcmedabc/abc/data-tauplitz/'+RG.st;
  function applyVis(){
   for(const [g,list] of Object.entries(groups))for(const it of list){
    const vis=chipOn[g]&&!(closedMode===1&&it.closed);it.grp.visible=vis;if(!vis&&cur===it)closeInfo();
@@ -640,7 +655,7 @@ function init(F){
  openB.addEventListener('click',()=>setCM((closedMode+1)%3));
  try{const s=+localStorage.getItem('tauplitz-zavrene');if(s>0&&s<3){closedMode=s;$('#openT').textContent=CM[s];openB.dataset.m=s}}catch{}
  const norm=s=>(s||'').toLowerCase().replace(/ß/g,'ss').replace(/ä/g,'a').replace(/ö/g,'o').replace(/ü/g,'u');
- const liftKey=s=>{let t=norm(s).replace(/\b(bergbahn|sesselbahn|gondelbahn|seilbahn)\b/g,' ');const rm=t.match(/\b(i{1,3}|iv)\s*$/);const roman=rm?rm[1]:'';t=t.replace(/\b(i{1,3}|iv)\s*$/,'').replace(/bahn\b/g,'').replace(/lift\b/g,'').replace(/[^a-z]/g,'');return{t,roman}};
+ const liftKey=s=>{let t=norm(s).replace(/^\s*[a-z]?\d+[a-z]?\s+/,'').replace(/\b\d+sbk\b/g,' ').replace(/\b(bergbahn|sesselbahn|gondelbahn|seilbahn)\b/g,' ');const rm=t.match(/\b(i{1,3}|iv)\s*$/);const roman=rm?rm[1]:'';t=t.replace(/\b(i{1,3}|iv)\s*$/,'').replace(/bahn\b/g,'').replace(/lift\b/g,'').replace(/[^a-z]/g,'');return{t,roman}};
  const pisteKey=s=>{const m=norm(s).match(/^\s*(\d+[a-z]?)\s+(.*)$/);let t=(m?m[2]:norm(s));const rm=t.match(/\b(i{1,3}|iv)\s*$/);const roman=rm?rm[1]:'';t=t.replace(/\b(i{1,3}|iv)\s*$/,'').replace(/pisten?|piste/g,'').replace(/[^a-z]/g,'');return{no:m?m[1]:null,name:t,roman}};
  const dice=(a,b)=>{if(!a||!b)return 0;if(a===b)return 1;const bg=s=>{const o=new Map();for(let i=0;i<s.length-1;i++){const g=s.slice(i,i+2);o.set(g,(o.get(g)||0)+1)}return o};const A=bg(a),B=bg(b);let n=0;for(const [g,c] of A)n+=Math.min(c,B.get(g)||0);return 2*n/(a.length+b.length-2)};
  async function loadStatus(){
@@ -661,7 +676,7 @@ function init(F){
   if(L.every(o=>!o.open))return fail('Areál má teď všechno zavřeno, ukazuji vše.');
   for(const it of groups.chair.concat(groups.drag)){
    const k=liftKey(it.n);if(!k.t)continue;
-   const m=L.filter(o=>{const q=liftKey(o.nm);return q.t&&(q.t.includes(k.t)||k.t.includes(q.t))&&(!q.roman||q.roman===k.roman)});
+   const m=L.filter(o=>{const q=liftKey(o.nm);return q.t&&(q.t.includes(k.t)||k.t.includes(q.t))&&(!q.roman||!k.roman||q.roman===k.roman)});
    it.closed=m.length>0&&m.every(o=>!o.open);
   }
   const PK=Pst.map(o=>({...o,k:pisteKey(o.nm)}));
@@ -695,7 +710,7 @@ function init(F){
   {re:/schneiderkogel/i,t:'Okolo hodně volného terénu s hlubokým sněhem.'},
   {re:/./,c:'b',plat:1,t:'Slunná trať na plató, místy dost úzká.'},
   {re:/./,c:'f',t:'Neupravovaná, jen s lavinovou výbavou.'}];
- const revFor=(it,s)=>REV.find(r=>(!r.c||r.c===it.c)&&r.re.test(r.re.source==='.'?'x':(it.n||''))&&(!r.plat||s.bot>1500))||null;
+ const revFor=(it,s)=>REG!=='tauplitz'?null:REV.find(r=>(!r.c||r.c===it.c)&&r.re.test(r.re.source==='.'?'x':(it.n||''))&&(!r.plat||s.bot>1500))||null;
  function pisteStats(it){
   if(it.stats)return it.stats;
   const pts=resample(it.p,2),e=pts.map(q=>elev(q.x,q.z));
@@ -722,16 +737,26 @@ function init(F){
  const wxEl=$('#wx');
  const liftBy=re=>items.find(i=>i.kind==='lift'&&re.test(i.n||''));
  const WP=[];
+ if(REG!=='tauplitz'){
+  const lifts=items.filter(i=>i.kind==='lift'&&i.line);let hi=null,lo=null;
+  for(const L of lifts)for(const q of [L.line[0],L.line[L.line.length-1]]){const e=elev(q[0],q[1]);if(!hi||e>hi.e)hi={e,q,n:L.n};if(!lo||e<lo.e)lo={e,q,n:L.n}}
+  const dq=l=>Math.hypot(l.p[0]-hi.q[0],l.p[1]-hi.q[1]);const pk=F.labels.find(l=>l.pk&&l.n===RG.n)||(hi&&F.labels.filter(l=>l.pk&&dq(l)<250).sort((a,b)=>dq(a)-dq(b))[0]);
+  if(pk)WP.push({id:'top',n:pk.n,s:'vrchol',x:pk.p[0],z:pk.p[1]});
+  if(hi)WP.push({id:'alm',n:'Horní stanice',s:hi.n,x:hi.q[0],z:hi.q[1]});
+  if(lo)WP.push({id:'mit',n:'Dolní stanice',s:lo.n,x:lo.q[0],z:lo.q[1]});
+  const vil=F.labels.find(l=>!l.pk);if(vil)WP.push({id:'tau',n:vil.n,s:'obec',x:vil.p[0],z:vil.p[1]});
+ }else{
  {const lw=F.labels.find(l=>l.n==='Lawinenstein');if(lw)WP.push({id:'top',n:'Lawinenstein',s:'vrchol',x:lw.p[0],z:lw.p[1]})}
  {const sk=F.labels.find(l=>l.n==='Schneiderkogel');if(sk)WP.push({id:'sch',n:'Schneiderkogel',s:'vrchol',x:sk.p[0],z:sk.p[1]})}
  {const t2=liftBy(/Tauplitz II/);if(t2){const e=t2.line[t2.line.length-1];WP.push({id:'alm',n:'Tauplitzalm',s:'plató',x:e[0],z:e[1]})}}
  {const m=items.find(i=>i.kind==='lift'&&i.t==='gondola');if(m){const e=m.line[0];WP.push({id:'mit',n:'Mittersteinbahn',s:'dolní stanice',x:e[0],z:e[1]})}}
  {const t1=liftBy(/Tauplitz I$/);if(t1){const e=t1.line[0];WP.push({id:'tau',n:'Tauplitz',s:'obec',x:e[0],z:e[1]})}}
+ }
  WP.forEach(p=>{[p.lat,p.lon]=toLL(p.x,p.z);p.e=elev(p.x,p.z)});
  const meanDem=(lat,lon)=>{const [x,z]=toXZ(lat,lon);let s=0,n=0;for(let a=-50;a<=50;a+=10)for(let b=-50;b<=50;b+=10){const X=x+a,Z=z+b;if(X>=0&&X<=WU&&Z>=0&&Z<=HU){s+=elev(X,Z);n++}}return n?s/n:null};
  const hasV=x=>x!=null&&isFinite(x);
  let WX=null,wxBusy=false,wxPt=0,wxDay=0;
- try{const c=JSON.parse(localStorage.getItem('tauplitz-wx')||'null');if(c&&c.pts&&c.pts.length===WP.length){WX=c;WX.pts.forEach(r=>r.forEach(o=>o.d=new Date(o.d)))}}catch{}
+ try{const c=JSON.parse(localStorage.getItem('tauplitz-wx'+(REG==='tauplitz'?'':'-'+REG))||'null');if(c&&c.pts&&c.pts.length===WP.length){WX=c;WX.pts.forEach(r=>r.forEach(o=>o.d=new Date(o.d)))}}catch{}
  async function wxLoad(force){
   if(wxBusy||(!force&&WX&&Date.now()-WX.t<30*60e3))return wxDraw();
   wxBusy=true;wxDraw();
@@ -752,7 +777,7 @@ function init(F){
    rows.forEach(r=>r.d=new Date(r.d));return rows;
   });
   WX={t:Date.now(),geoUntil:ts.length?+ts[ts.length-1]:0,pts};
-  try{localStorage.setItem('tauplitz-wx',JSON.stringify(WX))}catch{}
+  try{localStorage.setItem('tauplitz-wx'+(REG==='tauplitz'?'':'-'+REG),JSON.stringify(WX))}catch{}
   wxBusy=false;wxDraw();
  }
  let wxErr='';
@@ -832,7 +857,7 @@ function init(F){
   }
   return{lift,dist,liftD,down,maxV,maxI,moveT,moveD};
  }
- const tm=bmat(0x8e24aa,1,-6),te=bmat(0xffffff,.9,-5),tl2=bmat(0x8a929c,1,-6);
+ const tm=bmat(0x8e24aa,.55,-6),te=bmat(0xffffff,.35,-5),tl2=bmat(0x8a929c,.5,-6);
  const dotM=c=>new THREE.Mesh(new THREE.SphereGeometry(1.8,14,10),new THREE.MeshBasicMaterial({color:c}));
  function drawTrack(P,lift){
   const g=new THREE.Group();let run=[],runLift=null;
@@ -990,6 +1015,7 @@ function init(F){
   if(tween){const k=Math.min(1,(now-tween.t0)/tween.ms),e=ease(k);controls.target.lerpVectors(tween.ft,tween.tt,e);camera.position.lerpVectors(tween.fc,tween.tc,e);if(k>=1)tween=null}
   controls.target.x=lim(controls.target.x,0,WU);controls.target.z=lim(controls.target.z,0,HU);controls.target.y=lim(controls.target.y,0,250);
   controls.update();
+  needle.setAttribute('transform',`rotate(${controls.getAzimuthalAngle()*180/Math.PI} 20 20)`);
   if(!still)for(const c of carriers){if(c.stop)continue;c.u=(c.u+dt*2.5/c.total)%1;placeCarrier(c)}
   const w=wrap.clientWidth/SZ.l,h=wrap.clientHeight/SZ.l;
   const place=(el,p)=>{v.copy(p).project(camera);if(v.z>1||Math.abs(v.x)>1.1||Math.abs(v.y)>1.1){el.style.visibility='hidden';return}el.style.visibility='';el.style.transform=`translate(${(v.x+1)/2*w}px,${(1-v.y)/2*h}px) translate(-50%,calc(-100% - 6px))`};
