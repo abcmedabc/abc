@@ -181,7 +181,7 @@ const DIFF={b:'lehká (modrá)',r:'středně těžká (červená)',k:'těžká (
 const COL={b:0x1d6fe0,r:0xe0262b,k:0x15181c,f:0xf29d00,n:0x1f9d55};
 const CSSC={b:'var(--b)',r:'var(--r)',k:'var(--k)',f:'var(--f)',n:'var(--n)'};
 const LIFT={gondola:['Kabinová lanovka','chair',12],chair_lift:['Sedačková lanovka','chair',8],'t-bar':['Kotvový vlek','drag',3.5],platter:['Talířový vlek','drag',3],rope_tow:['Lanový vlek','drag',2],magic_carpet:['Pás pro děti','drag',.8],drag_lift:['Vlek','drag',3]};
-const APP_VER='31 · 22. 12. 2026 08:21';
+const APP_VER='32 · 22. 12. 2026 08:26';
 const REGS={tauplitz:{dir:'',n:'Tauplitz',st:'tauplitz-status.json'},loser:{dir:'loser/',n:'Loser',st:'loser-status.json'}};
 let REG='tauplitz';try{const s=localStorage.getItem('tauplitz-oblast');if(REGS[s])REG=s}catch{}
 if(REGS[location.hash.slice(1)])REG=location.hash.slice(1);
@@ -743,6 +743,8 @@ function init(F){
   const dq=l=>Math.hypot(l.p[0]-hi.q[0],l.p[1]-hi.q[1]);const pk=F.labels.find(l=>l.pk&&l.n===RG.n)||(hi&&F.labels.filter(l=>l.pk&&dq(l)<250).sort((a,b)=>dq(a)-dq(b))[0]);
   if(pk)WP.push({id:'top',n:pk.n,s:'vrchol',x:pk.p[0],z:pk.p[1]});
   if(hi)WP.push({id:'alm',n:'Horní stanice',s:hi.n,x:hi.q[0],z:hi.q[1]});
+  const sj=lifts.find(i=>/sandling/i.test(i.n||''));
+  if(sj){const a0=sj.line[0],a1=sj.line[sj.line.length-1],t=elev(a0[0],a0[1])>elev(a1[0],a1[1])?a0:a1;WP.push({id:'sch',n:'Sandling-Jet',s:'horní stanice',x:t[0],z:t[1]})}
   if(lo)WP.push({id:'mit',n:'Dolní stanice',s:lo.n,x:lo.q[0],z:lo.q[1]});
   const vil=F.labels.find(l=>!l.pk);if(vil)WP.push({id:'tau',n:vil.n,s:'obec',x:vil.p[0],z:vil.p[1]});
  }else{
