@@ -103,6 +103,9 @@ button:focus-visible{outline:3px solid #ffb703;outline-offset:2px}
 .wxb svg{width:26px;height:26px}
 .wxb:not([data-ok="1"]){display:none}
 .me{position:absolute;left:0;top:0;width:40px;height:40px;pointer-events:none;z-index:5;will-change:transform}
+.me u{position:absolute;inset:0;display:none}
+.me u::before{content:"";position:absolute;left:50%;top:-13px;width:24px;height:20px;margin-left:-12px;background:#fff;clip-path:polygon(50% 0,100% 100%,50% 78%,0 100%)}
+.me u::after{content:"";position:absolute;left:50%;top:-9px;width:16px;height:14px;margin-left:-8px;background:#1a73e8;clip-path:polygon(50% 0,100% 100%,50% 78%,0 100%)}
 .me b{position:absolute;inset:6px;border-radius:50%;background:#1a73e8;border:3px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,.45)}
 .me i{position:absolute;inset:-16px;border-radius:50%;background:rgba(26,115,232,.35);animation:mep 1.8s ease-out infinite}
 @keyframes mep{0%{transform:scale(.4);opacity:1}100%{transform:scale(1.2);opacity:0}}
@@ -181,7 +184,7 @@ const DIFF={b:'lehká (modrá)',r:'středně těžká (červená)',k:'těžká (
 const COL={b:0x1d6fe0,r:0xe0262b,k:0x15181c,f:0xf29d00,n:0x1f9d55};
 const CSSC={b:'var(--b)',r:'var(--r)',k:'var(--k)',f:'var(--f)',n:'var(--n)'};
 const LIFT={gondola:['Kabinová lanovka','chair',12],chair_lift:['Sedačková lanovka','chair',8],'t-bar':['Kotvový vlek','drag',3.5],platter:['Talířový vlek','drag',3],rope_tow:['Lanový vlek','drag',2],magic_carpet:['Pás pro děti','drag',.8],drag_lift:['Vlek','drag',3]};
-const APP_VER='33 · 22. 12. 2026 08:29';
+const APP_VER='34 · 22. 12. 2026 08:33';
 const REGS={tauplitz:{dir:'',n:'Tauplitz',st:'tauplitz-status.json'},loser:{dir:'loser/',n:'Loser',st:'loser-status.json'}};
 let REG='tauplitz';try{const s=localStorage.getItem('tauplitz-oblast');if(REGS[s])REG=s}catch{}
 if(REGS[location.hash.slice(1)])REG=location.hash.slice(1);
@@ -914,6 +917,19 @@ function init(F){
  const day=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
  const KEY=()=>'tauplitz-den-'+day();
  const RB=[],meT=new THREE.Vector3();
+ // heading (radians clockwise from north): direction of travel while moving, phone compass while standing
+ let moveH=null,compH=null,showH=null;
+ addEventListener('deviceorientationabsolute',e=>{if(e.alpha==null)return;compH={a:(360-e.alpha+(screen.orientation?.angle||0))*Math.PI/180,t:performance.now()}});
+ const headingNow=()=>{const n=performance.now();if(moveH&&n-moveH.t<5000)return moveH.a;if(compH&&n-compH.t<3000)return compH.a;return null};
+ const hA=new THREE.Vector3(),hB=new THREE.Vector3();
+ function drawHeading(dt){
+  const t=headingNow();if(t==null){showH=null;meArrow.style.display='none';return}
+  if(showH==null)showH=t;else{const d=Math.atan2(Math.sin(t-showH),Math.cos(t-showH));showH+=d*(1-Math.exp(-dt*6))}
+  const L=camera.position.distanceTo(meG.position)*.03;
+  hA.copy(meG.position).project(camera);hB.copy(meG.position);hB.x+=Math.sin(showH)*L;hB.z-=Math.cos(showH)*L;hB.project(camera);
+  const sx=(hB.x-hA.x)*wrap.clientWidth,sy=(hB.y-hA.y)*wrap.clientHeight;
+  meArrow.style.display='block';meArrow.style.transform=`rotate(${Math.atan2(sx,sy)}rad)`;
+ }
  let LL=[],LP=[],liveA=null,liveTrack=null,watch=null,follow=false,me=null,curV=0,lastDraw=0,wake=null;
  try{LL=JSON.parse(localStorage.getItem(KEY())||'[]');LP=LL.map(mkP)}catch{LL=[];LP=[]}
  const meG=new THREE.Group();
@@ -922,7 +938,7 @@ function init(F){
  const acc=new THREE.Mesh(new THREE.CircleGeometry(1,40),new THREE.MeshBasicMaterial({color:0x1a73e8,transparent:true,opacity:.18,depthWrite:false,side:THREE.DoubleSide}));acc.rotation.x=-Math.PI/2;acc.position.y=.5;
  const stem=new THREE.Mesh(new THREE.CylinderGeometry(.15,.15,2.2,6),new THREE.MeshBasicMaterial({color:0x1a73e8}));stem.position.y=1.1;
  const meIcon=new THREE.Group();meG.add(acc,meIcon);meG.visible=false;scene.add(meG);
- const meEl=document.createElement('div');meEl.className='me';meEl.innerHTML='<i></i><b></b>';meEl.style.display='none';labels.append(meEl);
+ const meEl=document.createElement('div');meEl.className='me';meEl.innerHTML='<i></i><u></u><b></b>';meEl.style.display='none';labels.append(meEl);const meArrow=meEl.querySelector('u');
  const panel=$('#speed'),gpsB=$('#gpsB');
  function refreshLive(force){
   liveA=LL.length>1?analyze(LL,LP,true):null;
@@ -947,7 +963,7 @@ function init(F){
   const prev=LL[LL.length-1];
   // speed from the last ~5 s of track; shown only once you really move, then smoothed
   let v=0;const W=RB.filter(q=>t-q[2]<=5500);
-  if(W.length>=3){const dt=(W[W.length-1][2]-W[0][2])/1000;let d=0;for(let i=1;i<W.length;i++)d+=hd(W[i-1],W[i]);const disp=hd(W[0],W[W.length-1]);if(dt>=2.5&&disp>=6)v=d/dt*3.6}
+  if(W.length>=3){const dt=(W[W.length-1][2]-W[0][2])/1000;let d=0;for(let i=1;i<W.length;i++)d+=hd(W[i-1],W[i]);const disp=hd(W[0],W[W.length-1]);if(dt>=2.5&&disp>=6){v=d/dt*3.6;const a=W[0],b=W[W.length-1];moveH={a:Math.atan2((b[1]-a[1])*Math.cos(a[0]*Math.PI/180),b[0]-a[0]),t:performance.now()}}}
   else if(c.speed!=null&&c.speed>1.5)v=0;
   curV=curV*.45+v*.55;if(v===0&&curV<2)curV=0;
   const liftNow=liveA&&liveA.lift[liveA.lift.length-1];
@@ -1030,7 +1046,7 @@ function init(F){
   for(const b of badges){const g=b.key;if(!xOn[g]||(!b.always&&camera.position.distanceTo(b.v)>520)){b.el.style.visibility='hidden';continue}v.copy(b.v).project(camera);if(v.z>1||Math.abs(v.x)>1.05||Math.abs(v.y)>1.05){b.el.style.visibility='hidden';continue}b.el.style.visibility='';b.el.style.transform=`translate(${(v.x+1)/2*w}px,${(1-v.y)/2*h}px) translate(-50%,-50%)`}
   if(cur)place(sel,cur.center);
   if(maxLbl.style.display!=='none')place(maxLbl,maxPos);
-  if(meG.visible)meG.position.lerp(meT,1-Math.exp(-dt*5));
+  if(meG.visible){meG.position.lerp(meT,1-Math.exp(-dt*5));drawHeading(dt)}
   if(meG.visible){const d=camera.position.distanceTo(meG.position);meIcon.scale.setScalar(Math.min(1.4,Math.max(1,Math.sqrt(d/300))));
    v.copy(meG.position).project(camera);if(v.z>1||Math.abs(v.x)>1.05||Math.abs(v.y)>1.05)meEl.style.display='none';else{meEl.style.display='';meEl.style.transform=`translate(${(v.x+1)/2*w}px,${(1-v.y)/2*h}px) translate(-50%,-50%)`}}
   else meEl.style.display='none';
