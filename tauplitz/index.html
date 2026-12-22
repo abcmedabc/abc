@@ -135,7 +135,7 @@ button:focus-visible{outline:3px solid #ffb703;outline-offset:2px}
     <button class="chip" data-x="wc" aria-pressed="true"><span class="dot" style="background:#5f3dc4;border-radius:3px"></span>WC</button>
     <button class="chip" data-x="wx" aria-pressed="true"><span class="dot" style="background:#f6b400"></span>Počasí</button>
   </div>
-  <button id="compass" aria-label="Natočit mapu k severu"><svg viewBox="0 0 40 40" width="40" height="40"><g id="needle"><path d="M20 4l6 16h-12z" fill="#e0262b"/><path d="M20 36l-6-16h12z" fill="#9aa3ad"/><text x="20" y="15" text-anchor="middle" font-size="7" font-weight="700" fill="#fff">S</text></g></svg></button>
+  <button id="compass" aria-label="Natočit mapu k severu"><svg viewBox="0 0 40 40" width="40" height="40"><g id="needle"><path d="M20 4L31 34L20 27.5L9 34Z" fill="#e0262b" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"/></g></svg></button>
   <div id="scale" aria-hidden="true"><span id="scT"></span><i id="scB"></i></div>
   <div id="hint">Táhni pro otočení, dvěma prsty přibliž. GPS zapne rychloměr.</div>
   <div id="bar">
@@ -181,7 +181,7 @@ const DIFF={b:'lehká (modrá)',r:'středně těžká (červená)',k:'těžká (
 const COL={b:0x1d6fe0,r:0xe0262b,k:0x15181c,f:0xf29d00,n:0x1f9d55};
 const CSSC={b:'var(--b)',r:'var(--r)',k:'var(--k)',f:'var(--f)',n:'var(--n)'};
 const LIFT={gondola:['Kabinová lanovka','chair',12],chair_lift:['Sedačková lanovka','chair',8],'t-bar':['Kotvový vlek','drag',3.5],platter:['Talířový vlek','drag',3],rope_tow:['Lanový vlek','drag',2],magic_carpet:['Pás pro děti','drag',.8],drag_lift:['Vlek','drag',3]};
-const APP_VER='32 · 22. 12. 2026 08:26';
+const APP_VER='33 · 22. 12. 2026 08:29';
 const REGS={tauplitz:{dir:'',n:'Tauplitz',st:'tauplitz-status.json'},loser:{dir:'loser/',n:'Loser',st:'loser-status.json'}};
 let REG='tauplitz';try{const s=localStorage.getItem('tauplitz-oblast');if(REGS[s])REG=s}catch{}
 if(REGS[location.hash.slice(1)])REG=location.hash.slice(1);
