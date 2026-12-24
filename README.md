@@ -9,7 +9,7 @@ Malé hry v jednom souboru HTML, bez instalace a bez externích závislostí. St
 |---|---|---|
 | 📱 **Mobily i cihly** | Tycoon o výrobě a prodeji telefonů, od Cihly 3310 až po Quantum X. Nastavuješ cenu, najímáš dělníky a návrháře a odemykáš vyšší parametry (RAM, úložiště, kamera, displej, baterie, procesor). Postup se ukládá do `localStorage`. | [▶ Hrát](https://abcmedabc.github.io/abc/mobily-i-cihly.html) |
 | 📀 **DVD Screensaver** | Odrážející se logo DVD, které můžeš sestřelovat lodí. Ovládání: ←/→ nebo A/D, mezerník = střelba, klik = celá obrazovka. | [▶ Hrát](https://abcmedabc.github.io/abc/dvd.html) |
-| 🐶 **Snowed Under** | Jezevčík na saních rozváží poštu a ujíždí před lavinou. Ťuknutím skočí, podržením plachtí na uších. Domy mu za dopisy platí sušenkami, za které jdou koupit čepice, brýle, šály a oblečky. Ovládání: dotyk, klik nebo mezerník. Hra je v angličtině, postup se ukládá do `localStorage`. | [▶ Hrát](https://abcmedabc.github.io/abc/snowed-under.html) |
+| 🐶 **Snowed Under** | Jezevčík na saních rozváží poštu a ujíždí před lavinou. Ťuknutím skočí, podržením plachtí na uších. Domy mu za dopisy platí sušenkami, za které jdou koupit čepice, brýle, šály a oblečky. Ovládání: dotyk, klik nebo mezerník. Hra je česky i anglicky, postup se ukládá do `localStorage`. | [▶ Hrát](https://abcmedabc.github.io/abc/snowed-under.html) |
 
 ## Aplikace
 
